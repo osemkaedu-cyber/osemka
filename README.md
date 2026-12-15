@@ -133,4 +133,6 @@ select email, full_name, plan, plan_until, created_at from public.profiles order
 - **Do zrobienia przed dużą sprzedażą:** treści kursu (`bank.js`, lekcje) są plikami statycznymi. Kłódki blokują je w aplikacji, ale ktoś obeznany z programowaniem może odczytać plik bezpośrednio. Pełna ochrona wymaga przeniesienia treści do tabel Supabase z regułami zależnymi od planu.
 - **Wymagane przed startem:**
   - regulamin i polityka prywatności (rejestracja ma checkbox z odwołaniem do nich),
+ 
+  - Aktualizacja 15.12
   - dla uczniów poniżej 16 lat zgoda rodzica (RODO).
