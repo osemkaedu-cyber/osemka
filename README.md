@@ -96,8 +96,9 @@ npx netlify-cli deploy --prod
 | `SUPABASE_SERVICE_ROLE_KEY` | klucz **service_role** (Project Settings → API). Tajny, nigdy nie do config.js |
 | `STRIPE_SECRET_KEY` | `sk_live_…` lub `sk_test_…` |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` |
-| `PRICE_START` | `7900` (grosze, czyli 79 zł) |
-| `PRICE_FULL` | `24900` (249 zł) |
+| `PRICE_START` | `4900` (grosze, czyli 49 zł – plan Start jednego przedmiotu) |
+| `PRICE_FULL` | `9900` (99 zł – plan Pełny jednego przedmiotu) |
+| `PRICE_BUNDLE` | `22900` (229 zł – Komplet: Pełny z 3 przedmiotów) |
 | `ACCESS_UNTIL` | `2027-08-31` |
 | `RESEND_API_KEY` | klucz Resend (opcjonalnie) |
 | `REPORT_FROM` | `Ósemka <raporty@twojadomena.pl>` (opcjonalnie) |
@@ -133,6 +134,12 @@ select email, full_name, plan, plan_until, created_at from public.profiles order
 - **Do zrobienia przed dużą sprzedażą:** treści kursu (`bank.js`, lekcje) są plikami statycznymi. Kłódki blokują je w aplikacji, ale ktoś obeznany z programowaniem może odczytać plik bezpośrednio. Pełna ochrona wymaga przeniesienia treści do tabel Supabase z regułami zależnymi od planu.
 - **Wymagane przed startem:**
   - regulamin i polityka prywatności (rejestracja ma checkbox z odwołaniem do nich),
- 
-  - Aktualizacja 15.13
   - dla uczniów poniżej 16 lat zgoda rodzica (RODO).
+
+
+## Przedmioty i oferty
+
+- Kurs ma trzy przedmioty: matematyka (`bank.js`), język polski (`bank_pl.js`), język angielski (`bank_en.js`).
+- Dostęp jest osobny dla każdego przedmiotu: tabela `access` (user_id, subject, plan, until). Nadaje go tylko webhook Stripe.
+- Ceny na stronie są w `public/config.js` (`prices`). Muszą zgadzać się ze zmiennymi `PRICE_*` w Netlify.
+- Nagrania do zadań z angielskiego czyta lektor przeglądarki (en-GB), więc nie trzeba plików audio.
