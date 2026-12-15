@@ -134,5 +134,5 @@ select email, full_name, plan, plan_until, created_at from public.profiles order
 - **Wymagane przed startem:**
   - regulamin i polityka prywatności (rejestracja ma checkbox z odwołaniem do nich),
  
-  - Aktualizacja 15.12
+  - Aktualizacja 15.13
   - dla uczniów poniżej 16 lat zgoda rodzica (RODO).
