@@ -1,0 +1,13 @@
+{
+  "name": "osemka",
+  "private": true,
+  "type": "module",
+  "description": "Ósemka – kurs do egzaminu ósmoklasisty (Netlify + Supabase + Stripe)",
+  "scripts": {
+    "create-pola": "node scripts/create-pola.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "stripe": "^17.0.0"
+  }
+}
