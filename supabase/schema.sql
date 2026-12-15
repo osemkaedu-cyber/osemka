@@ -129,3 +129,18 @@ begin new.updated_at = now(); return new; end $$;
 drop trigger if exists profiles_touch on public.profiles;
 create trigger profiles_touch before update on public.profiles
   for each row execute function public.touch_updated_at();
+
+-- ---------- Dostęp osobno do każdego przedmiotu (mat / pol / ang) ----------
+create table if not exists public.access (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  subject text not null check (subject in ('mat','pol','ang')),
+  plan public.plan_t not null,
+  until date,                                  -- null = bez limitu
+  created_at timestamptz not null default now(),
+  primary key (user_id, subject)
+);
+alter table public.access enable row level security;
+create policy "access: read own" on public.access for select to authenticated using ((select auth.uid()) = user_id);
+revoke insert, update, delete on public.access from anon, authenticated;   -- dostęp nadaje tylko webhook Stripe
+grant select on public.access to authenticated;
+alter table public.payments add column if not exists subject text;
