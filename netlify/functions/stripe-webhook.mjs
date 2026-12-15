@@ -1,8 +1,8 @@
 // Stripe → Developers → Webhooks → Add endpoint: https://TWOJA-STRONA.netlify.app/.netlify/functions/stripe-webhook
 // Zdarzenia: checkout.session.completed, checkout.session.async_payment_succeeded
-// Tylko ten plik (z kluczem serwisowym) może zmienić plan ucznia.
+// Tylko ten plik (z kluczem serwisowym) może zmienić dostęp ucznia.
 import Stripe from 'stripe';
-import { admin, RANK, ACCESS_UNTIL, effectivePlan } from '../lib/shared.mjs';
+import { admin, RANK, ACCESS_UNTIL, SUBJECTS, accessOf } from '../lib/shared.mjs';
 
 export default async (req) => {
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
@@ -21,23 +21,27 @@ export default async (req) => {
 
   const userId = s.client_reference_id || s.metadata?.user_id;
   const plan = s.metadata?.plan;
-  if (!userId || !['start', 'full'].includes(plan)) return new Response('Brak danych', { status: 400 });
+  const subject = s.metadata?.subject || 'mat';                 // starsze płatności dotyczyły matematyki
+  const subs = subject === 'all' ? SUBJECTS : [subject];
+  if (!userId || !['start', 'full'].includes(plan) || !subs.every(x => SUBJECTS.includes(x))) return new Response('Brak danych', { status: 400 });
 
   const sb = admin();
 
   // Idempotencja: ta sama sesja zapisana drugi raz = już obsłużona.
   const { error: payErr } = await sb.from('payments').insert({
-    id: s.id, user_id: userId, plan, amount: s.amount_total, currency: s.currency, status: 'paid',
+    id: s.id, user_id: userId, plan, subject, amount: s.amount_total, currency: s.currency, status: 'paid',
   });
   if (payErr && payErr.code !== '23505') { console.error(payErr); return new Response('Błąd zapisu', { status: 500 }); }
 
-  // Plan tylko w górę: nigdy nie obniżamy dostępu.
-  const { data: prof } = await sb.from('profiles').select('plan, plan_until').eq('id', userId).single();
-  const current = effectivePlan(prof);
-  if (RANK[plan] >= RANK[current]) {
-    const until = prof?.plan === 'full' && prof?.plan_until === null ? null : ACCESS_UNTIL;
-    const { error } = await sb.from('profiles').update({ plan, plan_until: until }).eq('id', userId);
-    if (error) { console.error(error); return new Response('Błąd nadania planu', { status: 500 }); }
+  // Dostęp tylko w górę: nigdy nie obniżamy planu ani nie skracamy dostępu bez limitu.
+  const { acc, rows } = await accessOf(sb, userId);
+  const up = subs.filter(x => RANK[plan] >= RANK[acc[x]]).map(x => ({
+    user_id: userId, subject: x, plan,
+    until: rows[x] && rows[x].until === null && RANK[rows[x].plan] >= RANK[plan] ? null : ACCESS_UNTIL,
+  }));
+  if (up.length) {
+    const { error } = await sb.from('access').upsert(up, { onConflict: 'user_id,subject' });
+    if (error) { console.error(error); return new Response('Błąd nadania dostępu', { status: 500 }); }
   }
   return new Response('ok');
 };

@@ -1,11 +1,16 @@
 // Zaplanowana funkcja: codziennie o 18:43 UTC (19:43 czasu polskiego zimą, 20:43 latem).
-// Wysyła raporty rodzicom uczniów z planem Pełny: w niedzielę (report_freq = 'week') albo codziennie ('day').
+// Wysyła raporty rodzicom uczniów z planem Pełny z co najmniej jednego przedmiotu: w niedzielę (report_freq = 'week') albo codziennie ('day').
 // E-maile idą przez Resend (resend.com): ustaw RESEND_API_KEY i REPORT_FROM, np. "Ósemka <raporty@twojadomena.pl>".
-import { admin, effectivePlan, today } from '../lib/shared.mjs';
+import { admin, accessOf, SUBJ_NAME } from '../lib/shared.mjs';
 
 export const config = { schedule: '43 18 * * *' };
 
-const TOPICS = { liczby: 'Liczby i działania', potegi: 'Potęgi i pierwiastki', procenty: 'Procenty', wyrazenia: 'Wyrażenia algebraiczne', rownania: 'Równania i proporcje', figury: 'Figury płaskie', bryly: 'Bryły', dane: 'Statystyka i prawdopodobieństwo' };
+const TOPICS = {
+  mat: { liczby: 'Liczby i działania', potegi: 'Potęgi i pierwiastki', procenty: 'Procenty', wyrazenia: 'Wyrażenia algebraiczne', rownania: 'Równania i proporcje', figury: 'Figury płaskie', bryly: 'Bryły', dane: 'Statystyka i prawdopodobieństwo' },
+  pol: {"pl_lektury":"Lektury obowiązkowe","pl_rodzaje":"Rodzaje i gatunki literackie","pl_srodki":"Środki stylistyczne","pl_slowo":"Słowotwórstwo","pl_skladnia":"Składnia","pl_fleksja":"Części mowy i fleksja","pl_frazeo":"Frazeologia i poprawność","pl_wypr":"Wypracowanie"},
+  ang: {"en_present":"Czasy teraźniejsze","en_past":"Czasy przeszłe i Present Perfect","en_future":"Wyrażanie przyszłości","en_modal":"Czasowniki modalne","en_adj":"Przymiotniki, stopniowanie, określniki","en_struct":"Konstrukcje gramatyczne","en_func":"Funkcje językowe","en_rl":"Czytanie i słuchanie","en_write":"Wypowiedź pisemna"},
+};
+const MAX = { mat: 30, pol: 45, ang: 55 };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // data w strefie Europe/Warsaw jako RRRR-MM-DD
@@ -16,12 +21,13 @@ function weekKeys() {
   return [...Array(7)].map((_, i) => { const d = new Date(t); d.setUTCDate(t.getUTCDate() - wd + i); return d.toISOString().slice(0, 10); });
 }
 
-function build(name, S, daily) {
+function build(name, S, daily, subs = ['mat']) {
   S = S || {};
   const keys = daily ? [plDate()] : weekKeys().filter(k => k <= plDate());
   const act = S.act || {}, solved = keys.reduce((a, k) => a + (act[k] || 0), 0), days = keys.filter(k => act[k]).length;
-  const ex = S.ex || [], exP = ex.filter(e => keys.includes(e.d)), last = ex[ex.length - 1], best = ex.length ? Math.max(...ex.map(e => e.p)) : null;
-  const rows = Object.entries(TOPICS).map(([id, n]) => { const h = (S.m || {})[id]; const p = h && h.length ? Math.round(h.reduce((a, b) => a + b, 0) / h.length * 100) : null; return { n, p }; });
+  const exAll = (S.ex || []).map(e => ({ ...e, s: e.s || 'mat', max: e.max || MAX[e.s || 'mat'] })).filter(e => subs.includes(e.s)), exP = exAll.filter(e => keys.includes(e.d));
+  const exLine = subs.map(s => { const ex = exAll.filter(e => e.s === s); if (!ex.length) return null; const l = ex[ex.length - 1], b = Math.max(...ex.map(e => e.p)); return `${SUBJ_NAME[s]}: ostatni ${l.p}/${l.max} (${l.d}), najlepszy ${b}/${l.max}`; }).filter(Boolean);
+  const rows = subs.flatMap(s => Object.entries(TOPICS[s]).map(([id, n]) => [id, subs.length > 1 ? `${n} (${SUBJ_NAME[s]})` : n])).map(([id, n]) => { const h = (S.m || {})[id]; const p = h && h.length ? Math.round(h.reduce((a, b) => a + b, 0) / h.length * 100) : null; return { n, p }; });
   const strong = rows.filter(r => r.p != null && r.p >= 80).map(r => r.n), weak = rows.filter(r => r.p != null && r.p < 50).map(r => r.n), todo = rows.filter(r => r.p == null).map(r => r.n);
   const hw = S.hw && S.hw.d === plDate() ? S.hw : null;
   const period = daily ? plDate() : `${keys[0]} – ${weekKeys()[6]}`;
@@ -30,7 +36,7 @@ function build(name, S, daily) {
   const lines = [
     `Dni nauki: ${days} z ${keys.length}. Seria: ${S.streak || 0} dni z rzędu.`,
     `Rozwiązane zadania: ${solved} w tym okresie, ${S.solved || 0} łącznie.`,
-    `Próbne egzaminy: ${exP.length} w tym okresie${last ? `, ostatni wynik ${last.p}/30 (${last.d})` : ''}${best != null ? `, najlepszy ${best}/30` : ''}.`,
+    `Próbne egzaminy: ${exP.length} w tym okresie${exLine.length ? '. ' + exLine.join('; ') : ''}.`,
     `Zadanie domowe na dziś: ${hw ? `${hw.items.filter(x => x.done).length} z ${hw.items.length}` : 'nieotwarte'}.`,
   ];
   const text = [`Raport postępów – ${name}`, `Okres: ${period}`, '', ...lines.map(l => '• ' + l), '',
@@ -47,14 +53,17 @@ function build(name, S, daily) {
 export default async () => {
   if (!process.env.RESEND_API_KEY || !process.env.REPORT_FROM) { console.log('Brak RESEND_API_KEY lub REPORT_FROM – pomijam wysyłkę.'); return; }
   const sb = admin(), sunday = plWeekday() === 'Sun';
-  const { data: profs, error } = await sb.from('profiles').select('id, full_name, plan, plan_until, report_to, report_freq').not('report_to', 'is', null);
+  const { data: profs, error } = await sb.from('profiles').select('id, full_name, report_to, report_freq').not('report_to', 'is', null);
   if (error) { console.error(error); return; }
   for (const p of profs) {
-    if (effectivePlan(p) !== 'full' || p.report_freq === 'off') continue;      // raporty są w planie Pełny
+    if (p.report_freq === 'off') continue;
+    let acc; try { ({ acc } = await accessOf(sb, p.id)); } catch (e) { console.error(e); continue; }
+    const subs = Object.keys(acc).filter(s => acc[s] === 'full');
+    if (!subs.length) continue;                                                // raporty są w planie Pełny
     const daily = p.report_freq === 'day';
     if (!daily && !sunday) continue;
     const { data: pr } = await sb.from('progress').select('data').eq('user_id', p.id).maybeSingle();
-    const r = build(p.full_name || 'Uczeń', pr?.data, daily);
+    const r = build(p.full_name || 'Uczeń', pr?.data, daily, subs);
     const { data: dup } = await sb.from('reports').select('id').eq('user_id', p.id).eq('period', r.period).maybeSingle();
     if (dup) continue;                                                        // ten okres już wysłany
     const res = await fetch('https://api.resend.com/emails', {
