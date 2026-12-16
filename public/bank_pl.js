@@ -491,5 +491,5 @@ facts.push(
  ['pl_wypr','Przemówienie ma być mówione, dlatego warto w nim używać zwrotów do słuchaczy, pytań retorycznych i apelu na końcu.']
 );
 window.SUBJ_DATA=window.SUBJ_DATA||{};
-window.SUBJ_DATA.pol={topics,facts,L,mk(e){for(let i=0;i<40;i++){const x=e.fn();if(!x)continue;if(e.grp){const shared={n:0};return x.items.map((it,j)=>({pts:it.pts,...it,t:it.t||e.t,ctx:x.ctx,listen:x.listen,au:shared,gid:e.id,id:e.id+'#'+j}))}return{...x,id:e.id,t:e.t,k:e.k,...(e.pts?{pts:e.pts}:{})}}throw new Error('pl '+e.id)}};
+window.SUBJ_DATA.pol={topics,facts,L,mk(e){for(let i=0;i<40;i++){const x=e.fn();if(!x)continue;if(e.grp){const shared={n:0};return x.items.map((it,j)=>({pts:it.pts,...it,t:it.t||e.t,ctx:it.ctx!==undefined?it.ctx:x.ctx,listen:x.listen,au:shared,gid:e.id,id:e.id+'#'+j}))}return{...x,id:e.id,t:e.t,k:e.k,...(e.pts?{pts:e.pts}:{})}}throw new Error('pl '+e.id)}};
 })();

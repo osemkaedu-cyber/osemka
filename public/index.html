@@ -222,7 +222,7 @@ nav .btn{min-height:34px;padding:0 14px;font-size:14px}
 footer{padding:40px 0 60px;color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
 footer .w{display:flex;flex-wrap:wrap;gap:16px 30px;justify-content:space-between}
 </style>
-<footer><div class="w"><span>© Ósemka · kurs do egzaminu ósmoklasisty</span><span>Kurs · Testy · Korepetytor · Cennik</span></div></footer>
+<footer><div class="w"><span>© Ósemka · kurs do egzaminu ósmoklasisty</span><span>Kurs · Testy · Korepetytor · Cennik</span><span class="small" style="opacity:.7">Nagrania: syntezator Piper, głosy ze zbioru VCTK (University of Edinburgh), licencja CC BY 4.0.</span></div></footer>
 </main>
 
 <style>
@@ -342,6 +342,9 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:14px;
 .phw{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 4px}.phb{min-height:40px;padding:0 16px;font-size:15px;cursor:pointer}.thumb{display:block;max-width:min(100%,320px);max-height:260px;border-radius:12px;border:1px solid var(--line);margin:8px 0}
 .lnk{background:none;border:0;color:var(--acc);font:inherit;font-size:14px;cursor:pointer;padding:4px}
 [data-play].on{background:var(--acc);color:#fff}
+.cmw{line-height:2.4;font-size:17px;margin:4px 0 10px}.cw{white-space:nowrap}.cg{display:inline-block;min-width:16px;height:30px;margin:0 2px;border-radius:8px;border:1px dashed var(--line);background:transparent;color:var(--ink);font-weight:800;font-size:20px;line-height:24px;vertical-align:middle;cursor:pointer;padding:0 4px}.cg.on{border-style:solid;border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}.cg.ok{border-color:var(--ok);color:var(--ok)}.cg.miss{border-color:var(--warn);color:var(--warn)}.cg.bad{border-color:var(--bad);color:var(--bad)}
+.gap{line-height:2.3;font-size:16.5px;background:var(--card2);border-radius:14px;padding:12px 16px}.gi{font:inherit;font-size:15.5px;border:0;border-bottom:2px solid var(--acc);background:transparent;color:var(--ink);min-width:160px;width:min(100%,260px);padding:2px 4px;margin:0 4px}
+.o.ok{border-color:var(--ok)}.o.bad{border-color:var(--bad)}
 .ecr{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--line)}.sg .ecr .o.sm{width:auto;min-width:46px;margin:0;justify-content:center}
 .msub{font-weight:700;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 2px}.msub:first-child{margin-top:0}
 .acr{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}.acr .badge{margin:0 0 0 8px}.acr .btn{min-height:40px;padding:0 16px;font-size:15px}
@@ -352,10 +355,11 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:14px;
 <section id="app"><div class="w" id="view"></div></section>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script>
-<script src="bank.js"></script>
-<script src="bank_pl.js"></script>
-<script src="bank_en.js"></script>
+<script src="config.js?v=20261216b"></script>
+<script src="bank.js?v=20261216b"></script>
+<script src="bank_pl.js?v=20261216b"></script>
+<script src="bank_pl_ark.js?v=20261216b"></script>
+<script src="bank_en.js?v=20261216b"></script>
 <script>
 {
 /* ---------- dane kursu ---------- */
@@ -470,7 +474,7 @@ const MK={mat:e=>BANK.mk(e),pol:e=>SD.pol.mk(e),ang:e=>SD.ang.mk(e)};
 /* zestaw (tekst lub nagranie + kilka zadań) rozwija się w kilka zadań */
 const expand=es=>es.flatMap(e=>{const r=MK[e.s](e);return(Array.isArray(r)?r:[r]).map(inst)});
 const make=e=>expand([e])[0];
-const SELF=['proof','short','essay'];
+const SELF=['proof','short','essay','gaps'];
 const norm=s=>String(s??'').toLowerCase().replace(/[’‘`´]/g,"'").replace(/\s+/g,' ').replace(/[.!?]+$/,'').trim();
 const words=s=>(String(s||'').trim().match(/\S+/g)||[]).length;
 const wcTxt=(x,n)=>`Liczba wyrazów: <b>${n}</b>${n&&n<x.min?` – za mało (minimum ${x.min})`:x.max&&n>x.max?` – za dużo (maksymalnie ${x.max})`:''}`;
@@ -479,12 +483,24 @@ const lim=(x,rev)=>x.noHint&&!rev?2:99;
 const playsLeft=(x,rev)=>{const l=lim(x,rev);return l<99?`Pozostało odtworzeń: ${Math.max(0,l-((x.au&&x.au.n)||0))}`:'Możesz słuchać dowolną liczbę razy.'};
 function voicesEN(){try{const v=speechSynthesis.getVoices()||[];const gb=v.filter(y=>/^en[-_]GB/i.test(y.lang));return gb.length?gb:v.filter(y=>/^en/i.test(y.lang))}catch(e){return[]}}
 try{speechSynthesis.getVoices();speechSynthesis.addEventListener('voiceschanged',()=>{})}catch(e){}
+/* nagrania MP3 (Piper) – public/audio/manifest.json; bez pliku działa lektor przeglądarki */
+let AUD={},AEL=null;fetch('audio/manifest.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(j=>{AUD=j||{}}).catch(()=>{});
+const mp3=x=>x.gid&&AUD[x.gid]?`audio/${AUD[x.gid].f}?v=${AUD[x.gid].h}`:null;
+function stopAudio(){if(AEL){try{AEL.pause()}catch(e){}AEL.onended=AEL.onerror=AEL.onplaying=null;AEL=null}}
 const SPK=[];/* referencje do wypowiedzi – Chrome potrafi je „zgubić” w trakcie czytania */
 function setPlay(root,on){root.querySelectorAll('[data-play]').forEach(b=>{b.textContent=on?'■ Zatrzymaj':'▶ Odtwórz nagranie';b.classList.toggle('on',on)})}
 function noVoice(root,x,why){const box=root.querySelector('[data-novoice]');if(!box)return;
  box.innerHTML=`<b>Nie udało się odtworzyć nagrania na tym urządzeniu.</b> ${why==='nolang'||why==='language-unavailable'||why==='voice-unavailable'?'Brakuje angielskiego głosu lektora.':'Sprawdź, czy dźwięk jest włączony (na iPhonie przełącznik wyciszenia blokuje lektora) i spróbuj jeszcze raz.'} <button class="btn g" type="button" data-tr>Pokaż tekst nagrania</button>`;box.hidden=false;
  box.querySelector('[data-tr]').onclick=()=>{box.innerHTML=x.listen.map(([w,s])=>`<p style="margin:6px 0">${x.listen.length>1?`<b>${w==='F'?'Kobieta':'Mężczyzna'}:</b> `:''}${s}</p>`).join('')}}
 function play(x,root,rev){
+ const src=mp3(x);
+ if(AEL){stopAudio();setPlay(root,false);return}
+ if(src){const au=x.au||(x.au={n:0});if(au.n>=lim(x,rev)){banner('Limit odtworzeń','Na egzaminie każde nagranie słyszysz dwa razy.');return}
+  stopAudio();try{speechSynthesis.cancel()}catch(e){}const a=new Audio(src);AEL=a;let started=false;const nb=root.querySelector('[data-novoice]');if(nb)nb.hidden=true;
+  a.onplaying=()=>{if(!started){started=true;au.n++;root.querySelectorAll('[data-plays]').forEach(el=>el.textContent=playsLeft(x,rev))}};
+  a.onended=()=>{AEL=null;setPlay(root,false)};
+  a.onerror=()=>{AEL=null;setPlay(root,false);delete AUD[x.gid];play(x,root,rev)};
+  setPlay(root,true);a.play().catch(()=>{if(AEL===a){AEL=null;setPlay(root,false);noVoice(root,x)}});return}
  if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance){noVoice(root,x,'nolang');return}
  const ss=speechSynthesis;
  if(ss.speaking||ss.pending){ss.cancel();setPlay(root,false);return}          /* drugi klik = stop (bez wyścigu cancel→speak) */
@@ -504,9 +520,9 @@ function hintsHTML(x){const n=x._h||0;return`<div class="hints">${x.h.slice(0,n)
 function bindHints(root,x){root.querySelectorAll('[data-hint]').forEach(b=>b.onclick=e=>{e.stopPropagation();x._h=(x._h||0)+1;const box=b.closest('.hints');box.outerHTML=hintsHTML(x);bindHints(root,x);const hs=root.querySelectorAll('.hint');if(hs.length)hs[hs.length-1].scrollIntoView({block:'nearest',behavior:'smooth'})})}
 
 /* ---------- renderowanie i ocenianie zadań ---------- */
-const KIND={abcd:'Wybierz właściwą odpowiedź spośród podanych.',pf:'Oceń prawdziwość zdań. Wybierz P, jeśli zdanie jest prawdziwe, albo F – jeśli jest fałszywe.',dob:'Uzupełnij zdania. Wybierz odpowiedź spośród oznaczonych literami A i B oraz spośród oznaczonych literami C i D.',tn:'Wybierz T (tak) albo N (nie) i jego uzasadnienie spośród 1–3.',open:'Zadanie otwarte. Zapisz obliczenia i odpowiedź.',proof:'Zadanie otwarte. Zapisz pełne uzasadnienie.',txt:'Uzupełnij – wpisz odpowiedź.',short:'Zadanie otwarte. Odpowiedz własnymi słowami.',essay:'Wypowiedź pisemna.'};
+const KIND={abcd:'Wybierz właściwą odpowiedź spośród podanych.',pf:'Oceń prawdziwość zdań. Wybierz P, jeśli zdanie jest prawdziwe, albo F – jeśli jest fałszywe.',dob:'Uzupełnij zdania. Wybierz odpowiedź spośród oznaczonych literami A i B oraz spośród oznaczonych literami C i D.',tn:'Wybierz T (tak) albo N (nie) i jego uzasadnienie spośród 1–3.',open:'Zadanie otwarte. Zapisz obliczenia i odpowiedź.',proof:'Zadanie otwarte. Zapisz pełne uzasadnienie.',txt:'Uzupełnij – wpisz odpowiedź.',comma:'Wstaw brakujące przecinki – kliknij miejsca, w których powinny się znaleźć.',multi:'Wybierz właściwe odpowiedzi.',gaps:'Uzupełnij luki własnymi słowami, zgodnie z tekstem.',short:'Zadanie otwarte. Odpowiedz własnymi słowami.',essay:'Wypowiedź pisemna.'};
 function cl(rev,key,ch){return rev?(key?'ok':ch?'no':''):(ch?'sel':'')}
-function body(x,A,rev){const dis=rev?'disabled':'';let h=`<div class="kind">${KIND[x.k]} <span>(0–${mx(x)} pkt)</span></div>${x.ctx?`<div class="ctx">${x.ctx}</div>`:''}${x.listen?`<div class="lis"><button class="btn g" data-play type="button">▶ Odtwórz nagranie</button><span class="small" data-plays>${playsLeft(x,rev)}</span></div><div class="small" style="margin:-8px 0 14px">Włącz dźwięk. Na iPhonie wyłącz przełącznik wyciszenia – inaczej lektor milczy.</div><div class="fb" data-novoice hidden></div>`:''}`;
+function body(x,A,rev){const dis=rev?'disabled':'';let h=`<div class="kind">${KIND[x.k]} <span>(0–${mx(x)} pkt)</span></div>${x.ctx?`<div class="ctx">${x.ctx}</div>`:''}${x.listen?`<div class="lis"><button class="btn g" data-play type="button">▶ Odtwórz nagranie</button><span class="small" data-plays>${playsLeft(x,rev)}</span></div>${mp3(x)?'':'<div class="small" style="margin:-8px 0 14px">Włącz dźwięk. Na iPhonie wyłącz przełącznik wyciszenia – inaczej lektor milczy.</div>'}<div class="fb" data-novoice hidden></div>`:''}`;
  if(x.k==='essay'){const c=(A&&A.c)||0,E=x.choose?x.choose[c]:x,n=words(A&&A.w);x._wc=n;
   h+=`${x.choose&&!rev?`<div class="seg">${x.choose.map((o,i)=>`<button class="sgb ${c===i?'on':''}" data-i="c" data-v="${i}" type="button">Temat ${i+1}: ${o.kind}</button>`).join('')}</div>`:''}<div class="tq">${E.q}</div>
   <div class="small">${x.max?`Długość: ${x.min}–${x.max} wyrazów.`:`Co najmniej ${x.min} wyrazów.`} Plan wzorcowy zobaczysz po sprawdzeniu.</div>
@@ -518,6 +534,9 @@ function body(x,A,rev){const dis=rev?'disabled':'';let h=`<div class="kind">${KI
  if(x.k==='pf')h+=x.s.map(([s,v],i)=>`<div class="pfr"><span>${s}</span><span class="pfb">${[true,false].map(b=>`<button class="o sm ${cl(rev,v===b,A&&A[i]===b)}" data-i="${i}" data-v="${b}" ${dis}>${b?'P':'F'}</button>`).join('')}</span></div>`).join('');
  if(x.k==='dob')h+=x.p.map((p,i)=>`<div class="pfr col"><span>${p} …</span><span class="pfb">${x.g[i].map((o,j)=>`<button class="o sm ${cl(rev,x.a[i]===j,A&&A[i]===j)}" data-i="${i}" data-v="${j}" ${dis}><span class="L">${(i?'CD':'AB')[j]}</span><span>${o}</span></button>`).join('')}</span></div>`).join('');
  if(x.k==='tn')h+=`<div class="pfb tn">${['T','N'].map(b=>`<button class="o sm ${cl(rev,x.a===b,A&&A.t===b)}" data-i="t" data-v="${b}" ${dis}>${b==='T'?'T – tak':'N – nie'}</button>`).join('')}</div><div class="small" style="margin:6px 0">ponieważ</div>${x.u.map((u,i)=>`<button class="o ${cl(rev,x.ua===i,A&&A.u===i)}" data-i="u" data-v="${i}" ${dis}><span class="L">${i+1}</span><span>${u}</span></button>`).join('')}`;
+ if(x.k==='comma'){const W=x.txt.split(' '),C=cmIdx(x),sel=A||[];h+=`<div class="cmw">${W.map((w,i)=>`<span class="cw">${esc(w.replace(/,$/,''))}</span>${i<W.length-1?`<button type="button" class="cg ${sel.includes(i)?'on':''} ${rev?(C.includes(i)?(sel.includes(i)?'ok':'miss'):(sel.includes(i)?'bad':'')):''}" data-i="cm" data-v="${i}" ${dis} aria-label="Przecinek po wyrazie ${esc(w.replace(/,$/,''))}">${sel.includes(i)||(rev&&C.includes(i))?',':''}</button>`:''}`).join('')}</div>${rev?'<div class="small">Zielone – poprawne przecinki, pomarańczowe – brakujące, czerwone – zbędne.</div>':''}`}
+ if(x.k==='multi'){const sel=A||[];h+=`<div class="small" style="margin-bottom:8px">Zaznacz ${x.n||2} odpowiedzi.</div>${x.o.map((o,i)=>`<button type="button" class="o ${sel.includes(i)?'sel':''} ${rev&&x.ok.includes(i)?'ok':''} ${rev&&sel.includes(i)&&!x.ok.includes(i)?'bad':''}" data-i="mu" data-v="${i}" ${dis}><span class="L">${'ABCDEFGH'[i]}</span><span>${o}</span></button>`).join('')}`}
+ if(x.k==='gaps'){let k=0;h+=`<div class="gap">${x.tpl.replace(/___/g,()=>{const j=k++;return`<input class="gi" data-i="g${j}" value="${esc(A&&A['g'+j])}" ${dis} aria-label="Luka ${j+1}" autocomplete="off">`})}</div>`}
  if(x.k==='txt')h+=`<label class="ans">Odpowiedź: <input class="wide" data-i="v" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(A&&A.v)}" ${dis}></label>${rev?`<div class="small" style="margin-top:8px">Poprawnie: <b>${x.acc.map(esc).join(' / ')}</b></div>`:''}`;
  const hasD=x._dr&&x._dr.s.length;
  if(!['open','proof','short','txt'].includes(x.k)&&(!rev||hasD))h+=`<details class="bz" ${x._bz||rev?'open':''}><summary>${rev?'Twój brudnopis':'Brudnopis (rysuj palcem lub rysikiem)'}</summary><div data-pad="300"></div></details>`;
@@ -526,9 +545,10 @@ function body(x,A,rev){const dis=rev?'disabled':'';let h=`<div class="kind">${KI
   h+=`${x.k==='open'?`<label class="ans">Odpowiedź: <input data-i="v" inputmode="decimal" autocomplete="off" value="${esc(A&&A.v)}" ${dis}> ${x.unit}</label>`:''}${rev&&x.k==='open'?`<div class="small">Poprawny wynik: <b>${f(x.ans)} ${x.unit}</b></div>`:''}`;}
  if(!rev&&x.h&&!x.noHint)h+=hintsHTML(x);
  return h}
-function upd(x,A,i,v){if(x.k==='essay'&&i==='c'){const a={...(A||{}),c:+v};const o=x.choose[a.c];x.q=o.q;x.steps=o.steps;return a}if(x.k==='abcd')return +v;if(x.k==='pf'){const a=[...(A||[])];a[i]=v==='true';return a}if(x.k==='dob'){const a=[...(A||[])];a[i]=+v;return a}if(x.k==='tn'){const a={...(A||{})};if(i==='t')a.t=v;else a.u=+v;return a}const a={...(A||{})};a[i]=v;return a}
-function grade(x,A){if(A==null)return 0;switch(x.k){case'abcd':return A===x.a?1:0;case'pf':return x.s.every(([,v],i)=>A[i]===v)?1:0;case'dob':return x.a.every((v,i)=>A[i]===v)?1:0;case'tn':return A.t===x.a&&A.u===x.ua?1:0;case'open':{const n=num(A.v);return n!=null&&Math.abs(n-x.ans)<.011?x.pts:0}case'txt':return x.acc.some(a=>norm(a)===norm(A.v))?1:0;default:return 0}}
-const done=(x,A)=>x.k==='essay'?!!(A&&((A.w||'').trim()||A.paper)):(x.k==='proof'||x.k==='short')?!!((A&&(A.w||'').trim())||(x._dr&&x._dr.s.length)||x._img):A!=null&&({pf:()=>A[0]!=null&&A[1]!=null,dob:()=>A[0]!=null&&A[1]!=null,tn:()=>A.t&&A.u!=null,open:()=>(A.v||'').trim(),txt:()=>(A.v||'').trim()}[x.k]||(()=>true))();
+function upd(x,A,i,v){if(x.k==='comma'){const a=[...(A||[])],n=+v,j=a.indexOf(n);j<0?a.push(n):a.splice(j,1);return a}if(x.k==='multi'){let a=[...(A||[])];const n=+v,j=a.indexOf(n);if(j<0){a.push(n);if(a.length>(x.n||2))a.shift()}else a.splice(j,1);return a}if(x.k==='essay'&&i==='c'){const a={...(A||{}),c:+v};const o=x.choose[a.c];x.q=o.q;x.steps=o.steps;return a}if(x.k==='abcd')return +v;if(x.k==='pf'){const a=[...(A||[])];a[i]=v==='true';return a}if(x.k==='dob'){const a=[...(A||[])];a[i]=+v;return a}if(x.k==='tn'){const a={...(A||{})};if(i==='t')a.t=v;else a.u=+v;return a}const a={...(A||{})};a[i]=v;return a}
+function grade(x,A){if(A==null)return 0;switch(x.k){case'abcd':return A===x.a?1:0;case'pf':return x.s.every(([,v],i)=>A[i]===v)?1:0;case'dob':return x.a.every((v,i)=>A[i]===v)?1:0;case'tn':return A.t===x.a&&A.u===x.ua?1:0;case'open':{const n=num(A.v);return n!=null&&Math.abs(n-x.ans)<.011?x.pts:0}case'txt':return x.acc.some(a=>norm(a)===norm(A.v))?1:0;case'comma':{const c=cmIdx(x);return A.length===c.length&&c.every(i=>A.includes(i))?1:0}case'multi':return A.length===x.ok.length&&x.ok.every(i=>A.includes(i))?mx(x):0;default:return 0}}
+const cmIdx=x=>x.txt.split(' ').map((w,i)=>/,$/.test(w)?i:-1).filter(i=>i>=0);
+const done=(x,A)=>x.k==='essay'?!!(A&&((A.w||'').trim()||A.paper)):(x.k==='proof'||x.k==='short')?!!((A&&(A.w||'').trim())||(x._dr&&x._dr.s.length)||x._img):A!=null&&({pf:()=>A[0]!=null&&A[1]!=null,dob:()=>A[0]!=null&&A[1]!=null,tn:()=>A.t&&A.u!=null,open:()=>(A.v||'').trim(),txt:()=>(A.v||'').trim(),comma:()=>A.length>0,multi:()=>A.length===(x.n||2),gaps:()=>Object.keys(A).some(k=>/^g\d/.test(k)&&String(A[k]).trim())}[x.k]||(()=>true))();
 const PEN=[null,'#0071e3','#d70015'];
 const IC={er:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 16l9-9 6 6-7 7H8z"/><path d="M12 20h8"/></svg>',un:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>',cl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',pl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'};
 function mountPads(root,x,rev,onCh){
@@ -590,7 +610,8 @@ async function aiGrade(x,A){const err=(m,c)=>Object.assign(new Error(m),{code:c}
  if(x.k==='essay'&&!(A&&(A.w||'').trim())&&!x._img)throw err('Dodaj zdjęcie pracy napisanej na kartce albo wpisz ją w pole tekstowe, aby korepetytor mógł ją ocenić.','nowork');
  if(!ME||!SB)throw err('Zaloguj się (konto jest darmowe), a korepetytor oceni Twoją odpowiedź. Na razie oceń się według kryteriów:','login');
  const{data:{session}}=await SB.auth.getSession();if(!session)throw err('Sesja wygasła – zaloguj się ponownie.','login');
- const task={s:subjOf(x.t),k:x.k,q:x.q,ctx:x.ctx||'',pts:mx(x),kr:x.kr||[],steps:x.steps||[],e:x.e||'',ans:x.ans??null,unit:x.unit||'',crit:x.crit||null,min:x.min||0,max:x.max||0};
+ if(x.k==='gaps'){const a=A||{};let k=0;const filled=x.tpl.replace(/<[^>]+>/g,'').replace(/___/g,()=>`[${(a['g'+(k++)]||'').trim()||'—'}]`);const r=await aiGrade({...x,k:'short',q:x.q+'\nStreszczenie z lukami (w nawiasach kwadratowych wpisy ucznia): '+x.tpl.replace(/<[^>]+>/g,'').replace(/___/g,'(…)'),steps:x.steps},{w:'Uzupełnione streszczenie: '+filled});return x._ai=r}
+ const task={form:x.form||'',s:subjOf(x.t),k:x.k,q:x.q,ctx:x.ctx||'',pts:mx(x),kr:x.kr||[],steps:x.steps||[],e:x.e||'',ans:x.ans??null,unit:x.unit||'',crit:x.crit||null,min:x.min||0,max:x.max||0};
  const answer={text:(A&&A.w)||'',final:x.k==='open'?String((A&&A.v)||''):'',words:x.k==='essay'?words(A&&A.w):0,image:x._img||drawJPG(x)};
  let r;try{r=await fetch('/.netlify/functions/grade',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({task,answer})})}catch(e){throw err('Brak połączenia z internetem.','busy')}
  const j=await r.json().catch(()=>({}));if(!r.ok)throw err(j.error||'Nie udało się ocenić odpowiedzi.',j.code||'busy');return x._ai=j}
@@ -708,18 +729,24 @@ function vLekcja(id){const t=byId[id];if(!t)return vKurs();const n=BL.filter(e=>
 <div class="box rv"><h3>Sprawdź się</h3><p class="small" style="margin:0">${qd} Każde zadanie ma 3 podpowiedzi: teorię, plan i pierwszy krok. „Trening” podaje kolejne zadania, dopóki nie przerwiesz.</p><div class="row"><a class="btn" href="#quiz-${id}">Rozwiąż quiz</a><a class="btn g" href="#trening-${id}">Trening bez końca</a></div></div>`}
 
 function quizFor(id){const s=subjOf(id);if(s==='mat')return[...pick(e=>e.t===id&&!e.pts,4),...pick(e=>e.t===id&&e.pts,2)].map(make);
+ if(s==='pol'&&BL.some(e=>e.sheet)){/* polski: część arkusza CKE (tekst + zadania do niego), w której są zadania z tego działu, plus 3 ćwiczenia */
+  const all=expand(pick(e=>e.sheet,1)),secs=[...new Set(all.filter(x=>x.t===id).map(x=>x.sec))];let out=secs.length?all.filter(x=>x.sec===secs[0]):[];
+  if(id==='pl_wypr')out=all.filter(x=>x.form==='ann');
+  const one=e=>e.t===id&&!e.grp&&e.k!=='essay',seen=new Set(out.map(x=>x.q));const tgt=out.length+(secs.length?3:6);for(let i=0;i<12&&BL.some(one)&&out.length<tgt;i++){const x=make(pick(one,1)[0]);if(!seen.has(x.q)){seen.add(x.q);out.push(x)}}
+  if(id==='pl_wypr')out.push(...expand(pick(e=>e.t===id&&e.k==='essay'&&!e.sheet,1)));
+  return out.map(({no,...x})=>x)}
  const one=e=>e.t===id&&!e.grp&&e.k!=='essay',out=[],seen=new Set();
  if(BL.some(one))for(let i=0;i<12&&out.length<5;i++){const e=pick(one,1)[0];const x=make(e);if(!seen.has(x.q)){seen.add(x.q);out.push(x)}}
- out.push(...expand(pick(e=>e.t===id&&e.grp,out.length<3?2:1)));
+ out.push(...expand(pick(e=>e.t===id&&e.grp&&!e.sheet,out.length<3?2:1)));
  if(BL.some(e=>e.t===id&&e.k==='essay')&&out.length<6)out.push(...expand(pick(e=>e.t===id&&e.k==='essay',1)));
  return out}
 
 function practice(list,{title,back,endless,onTask}){let i=0,got=0,max=0,wrong={},q=[];
  const only=endless&&!BL.some(e=>e.t===endless&&e.k!=='essay');
- function show(){if(endless&&!q.length)q=expand(pick(e=>e.t===endless&&(only||e.k!=='essay'),1));const x=endless?q.shift():list[i];let A,chk=false,sg=0;
+ function show(){if(endless&&!q.length)q=expand(pick(e=>e.t===endless&&!e.sheet&&(only||e.k!=='essay'),1));const x=endless?q.shift():list[i];let A,chk=false,sg=0;
   V.innerHTML=`<a class="back" href="#${back}">‹ Zakończ</a><div class="q"><div class="qtop"><span>${title}</span><span>${endless?`Wynik: ${got} / ${max} pkt`:`${i+1} / ${list.length}`}</span></div>${endless?'':`<div class="pbar"><b style="width:${i/list.length*100}%"></b></div>`}<div id="tb"></div><div id="fb"></div><div class="row" id="act"><button class="btn" id="chk">Sprawdź</button></div></div>`;
   const tb=document.getElementById('tb'),draw=()=>{tb.innerHTML=body(x,A,chk);mountPads(tb,x,chk)};draw();bindT(tb,x,()=>A,v=>A=v,()=>{if(!chk)draw()});
-  document.getElementById('chk').onclick=()=>{if(!done(x,A)){banner('Najpierw odpowiedz',x.k==='essay'?'Napisz pracę albo zaznacz, że piszesz na kartce.':'Zaznacz odpowiedź albo wpisz wynik, a potem sprawdź.');return}chk=true;try{speechSynthesis.cancel()}catch(e){}draw();const g=grade(x,A),m=mx(x),hu=x._h||0,self=needAI(x,A,g);rec(x.t,g===m&&hu<3,self);got+=g;max+=m;if(g<m&&!self)wrong[x.t]=1;if(onTask)onTask(x,g===m);touch();
+  document.getElementById('chk').onclick=()=>{if(!done(x,A)){banner('Najpierw odpowiedz',x.k==='essay'?'Napisz pracę albo zaznacz, że piszesz na kartce.':'Zaznacz odpowiedź albo wpisz wynik, a potem sprawdź.');return}chk=true;stopAudio();try{speechSynthesis.cancel()}catch(e){}draw();const g=grade(x,A),m=mx(x),hu=x._h||0,self=needAI(x,A,g);rec(x.t,g===m&&hu<3,self);got+=g;max+=m;if(g<m&&!self)wrong[x.t]=1;if(onTask)onTask(x,g===m);touch();
    const fb=document.getElementById('fb');fb.innerHTML=`<div class="fb"><b style="color:${g===m?'var(--ok)':self?'var(--ink)':'var(--bad)'}">${g===m?(m>1?`Pełne rozwiązanie – ${m} pkt!`:'Dobrze!'):self?(x.k==='essay'?'Plan wzorcowy – ocena korepetytora poniżej.':x.k==='open'?'Wynik się nie zgadza – korepetytor sprawdza tok rozwiązania.':'Odpowiedź wzorcowa – ocena korepetytora poniżej.'):'Nie tym razem.'}${hu?` <span class="small">(z ${hu} ${hu===1?'podpowiedzią':'podpowiedziami'}${hu===3?' – ten temat wróci w powtórkach':''})</span>`:''}</b>${sol(x)}</div>${self?`<div id="aig">${aiWait}</div>`:''}`;
    fb.onclick=e=>{const l=sgPick(fb,x,e);if(l==null)return;got+=l-sg;sg=l};
    if(self){const box=document.getElementById('aig');const go=()=>{box.innerHTML=aiWait;aiGrade(x,A).then(r=>{got+=r.points-sg;sg=r.points;recM(x.t,r.points===m&&hu<3);if(r.points<m)wrong[x.t]=1;save();box.innerHTML=aiHTML(x)}).catch(e=>{box.innerHTML=aiFail(x,e,sg,g);const rb=box.querySelector('[data-retry]');if(rb)rb.onclick=ev=>{ev.stopPropagation();go()}})};go()}
@@ -731,7 +758,7 @@ function practice(list,{title,back,endless,onTask}){let i=0,got=0,max=0,wrong={}
  show()}
 
 const EXI={mat:{st:[['20','zadań'],['14','zamkniętych · 1 pkt'],['6','otwartych · 2–3 pkt'],['30','punktów'],['125','minut']],li:['Wybór jednej z odpowiedzi A–D, prawda/fałsz, dobieranie (A/B i C/D) oraz T/N z uzasadnieniem 1–3.','Odpowiedzi możesz zmieniać i wracać do zadań, jak na prawdziwym egzaminie. Wyniki zobaczysz dopiero po zakończeniu.','Zadania otwarte: wpisz wynik, a jeśli jest błędny – ocenisz swój tok rozwiązania według kryteriów egzaminatora.'],d:'Arkusz jak z CKE: zadania z treścią, rysunki i diagramy, cztery typy zadań zamkniętych i zadania otwarte oceniane według kryteriów.'},
- pol:{st:[['2','teksty z zadaniami'],['~25','pkt za część I'],['1','wypracowanie · 20 pkt'],['45','punktów'],['150','minut']],li:['Część I: zadania do tekstu literackiego i nieliterackiego oraz pytania z lektur, gramatyki i środków stylistycznych – zamknięte i otwarte.','Część II: wypracowanie (co najmniej 200 wyrazów). Wybierasz rozprawkę lub przemówienie albo opowiadanie i odwołujesz się do lektury obowiązkowej.','Zadania zamknięte sprawdzamy automatycznie. Odpowiedzi otwarte i wypracowanie oceniasz sam według kryteriów CKE, z planem wzorcowym obok.'],d:'Arkusz jak z CKE: teksty do czytania, pytania o lektury i język, krótkie odpowiedzi i wypracowanie oceniane w 8 kryteriach.'},
+ pol:{st:[['19','zadań'],['~13','pkt za zad. zamknięte'],['~32','pkt za zad. otwarte'],['45','punktów'],['150','minut']],li:['Układ jak w arkuszu CKE: tekst 1 (fragment lektury) i tekst 2 (nieliteracki) z zadaniami, przecinki w notatce, karty z lekturami, rozpoznanie fragmentu lektury i ogłoszenie.','Część II: wypracowanie (co najmniej 200 wyrazów). Wybierasz rozprawkę lub przemówienie albo opowiadanie i odwołujesz się do lektury obowiązkowej.','Zadania zamknięte sprawdzamy automatycznie, a odpowiedzi otwarte, ogłoszenie i wypracowanie ocenia korepetytor według kryteriów CKE.'],d:'Pełny arkusz w układzie CKE: większość punktów za zadania otwarte, wszystko osadzone w tekstach – tak jak na prawdziwym egzaminie.'},
  ang:{st:[['3','nagrania'],['3','teksty'],['46','zadań'],['55','punktów'],['110','minut']],li:['Rozumienie ze słuchu (nagrania czyta lektor – na egzaminie każde 2 razy), funkcje językowe, czytanie i środki językowe.','Na koniec wypowiedź pisemna: e-mail lub wpis na blogu, 50–120 wyrazów, oceniany według kryteriów CKE (10 pkt).','Odpowiedzi możesz zmieniać i wracać do zadań. Wyniki zobaczysz po zakończeniu.'],d:'Arkusz jak z CKE na poziomie A2: słuchanie, reagowanie w sytuacjach, czytanie, gramatyka i słownictwo oraz e-mail.'}};
 const exOf=s=>S.ex.filter(e=>(e.s||'mat')===s).map(e=>({...e,max:e.max||SUBJ[s].max}));
 function vTest(s){const I=EXI[s],ex=exOf(s),last=ex[ex.length-1];V.innerHTML=`<h1 class="ph">Testy</h1>${tabs('test',s)}<p class="pl2">${I.d}</p>
@@ -743,6 +770,8 @@ function vTest(s){const I=EXI[s],ex=exOf(s),last=ex[ex.length-1];V.innerHTML=`<h
 <div class="box rv"><h3>Quiz z działu</h3>${SUBJ[s].topics.map(t=>{const p=score(t.id);return`<div class="mr"><a href="#quiz-${t.id}">${t.n}</a>${bar(p,col(p))}<span>${p==null?'–':p+'%'}</span></div>`}).join('')}</div>`}
 
 function buildExam(s){const ord=a=>a.sort((p,q)=>TI[p.t]-TI[q.t]);
+ if(s==='pol'&&BL.some(e=>e.sheet)){const its=expand(pick(e=>e.s==='pol'&&e.sheet,1));const ea=make(pick(e=>e.s==='pol'&&e.k==='essay'&&e.arg,1)[0]),ec=make(pick(e=>e.s==='pol'&&e.k==='essay'&&!e.arg&&!e.sheet,1)[0]);
+  return[...its,{...ea,id:'pl-ess-x',no:String(+its[its.length-1].no+1||its.length+1),ctx:'',choose:[{q:ea.q,steps:ea.steps,kind:/przemówienie/.test(ea.q)?'przemówienie':'rozprawka'},{q:ec.q,steps:ec.steps,kind:'opowiadanie'}]}]}
  if(s==='pol'){const g1=pick(e=>e.s==='pol'&&e.grp&&e.lit,1),g2=pick(e=>e.s==='pol'&&e.grp&&!e.lit,1);
   const e1=expand(g1),e2=expand(g2);let p=[...e1,...e2].reduce((a,x)=>a+mx(x),0);const one=[],tps=SUBJ.pol.topics.map(t=>t.id).filter(id=>id!=='pl_wypr');let k=0;
   while(p<25&&k<60){const id=tps[k++%tps.length];const e=pick(x=>x.t===id&&!x.grp&&x.k!=='essay',1)[0];if(!e)continue;const x=make(e);if(one.some(y=>y.q===x.q))continue;one.push(x);p+=mx(x)}
@@ -756,14 +785,14 @@ function buildExam(s){const ord=a=>a.sort((p,q)=>TI[p.t]-TI[q.t]);
  const pk=[];T.forEach(tt=>pk.push(...pick(e=>e.t===tt.id&&!e.pts,1)));pk.push(...pick(e=>e.s==='mat'&&!e.pts&&!pk.includes(e),6));
  const o3=pick(e=>e.s==='mat'&&e.pts===3,4),o2=pick(e=>e.s==='mat'&&e.pts===2,2);return[...ord(pk),...ord([...o3,...o2])].map(make)}
 
-const isOpen=x=>['open','proof','short','essay','txt'].includes(x.k);
+const isOpen=x=>['open','proof','short','essay','txt','gaps'].includes(x.k);
 function vEgzamin(s,learn){const X=buildExam(s),A=Array(X.length),MX=X.reduce((a,x)=>a+mx(x),0),MIN=SUBJ[s].time;if(!learn)X.forEach(x=>x.noHint=true);let cur=0,conf=false;const endAt=Date.now()+MIN*60e3;
  const tick=()=>{const sec=Math.max(0,Math.round((endAt-Date.now())/1e3)),el=document.getElementById('tm');if(el){el.textContent=`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;el.style.color=sec<600?'var(--bad)':''}if(!sec)finish()};
  clearInterval(tmr);tmr=setInterval(tick,1000);
- function show(){const x=X[cur],left=X.filter((y,i)=>!done(y,A[i])).length;try{speechSynthesis.cancel()}catch(e){}
+ function show(){const x=X[cur],left=X.filter((y,i)=>!done(y,A[i])).length;stopAudio();try{speechSynthesis.cancel()}catch(e){}
   V.innerHTML=`<div class="exh"><b>Próbny egzamin · ${SUBJ[s].sn}${learn?' · tryb nauki':''}</b><span class="tmw">Pozostało <b id="tm">${MIN}:00</b></span></div>
-  <div class="pills">${X.map((y,i)=>`<button class="pill ${i===cur?'cur':''} ${done(y,A[i])?'dn':''}" data-p="${i}" aria-label="Zadanie ${i+1}">${i+1}</button>`).join('')}</div>
-  <div class="q"><div class="qtop"><b style="color:var(--ink)">Zadanie ${cur+1}.</b><span>${x.k==='essay'?'wypowiedź pisemna':isOpen(x)?'otwarte':'zamknięte'}</span></div><div id="tb"></div>
+  <div class="pills">${X.map((y,i)=>`<button class="pill ${i===cur?'cur':''} ${done(y,A[i])?'dn':''}" data-p="${i}" aria-label="Zadanie ${y.no||i+1}">${y.no||i+1}</button>`).join('')}</div>
+  <div class="q"><div class="qtop"><b style="color:var(--ink)">Zadanie ${x.no||cur+1}.</b><span>${x.k==='essay'?'wypowiedź pisemna':isOpen(x)?'otwarte':'zamknięte'}</span></div><div id="tb"></div>
   <div class="row"><button class="btn g" id="pv" ${cur?'':'disabled style="opacity:.4"'}>‹ Poprzednie</button>${cur<X.length-1?`<button class="btn" id="nx">Następne ›</button>`:''}<button class="btn ${cur===X.length-1?'':'g'}" id="fin" style="margin-left:auto">Zakończ egzamin</button></div>
   ${conf?`<div class="fb" id="cf"><b>Zakończyć egzamin?</b>${left?`Bez odpowiedzi: ${left} ${left===1?'zadanie':left%10>1&&left%10<5&&(left<10||left>20)?'zadania':'zadań'}.`:'Wszystkie zadania mają odpowiedź.'}<div class="row"><button class="btn" id="yes">Tak, sprawdź</button><button class="btn g" id="no">Wracam do zadań</button></div></div>`:''}</div>`;
   const pill=()=>{const p=V.querySelector(`[data-p="${cur}"]`);p&&p.classList.toggle('dn',!!done(x,A[cur]))};const tb=document.getElementById('tb'),draw=()=>{tb.innerHTML=body(x,A[cur],false);mountPads(tb,x,false,pill)};draw();
@@ -773,13 +802,13 @@ function vEgzamin(s,learn){const X=buildExam(s),A=Array(X.length),MX=X.reduce((a
   document.getElementById('fin').onclick=()=>{conf=true;show();document.getElementById('cf').scrollIntoView({block:'center'})};
   if(conf){document.getElementById('yes').onclick=finish;document.getElementById('no').onclick=()=>{conf=false;show()}}
   tick()}
- function finish(){clearInterval(tmr);tmr=null;try{speechSynthesis.cancel()}catch(e){}const auto=X.map((x,i)=>grade(x,A[i])),SG=X.map(()=>0);const Q=X.map((x,i)=>i).filter(i=>needAI(X[i],A[i],auto[i]));let dn=0;X.forEach((x,i)=>rec(x.t,auto[i]===mx(x)&&(x._h||0)<3,Q.includes(i)));touch();
+ function finish(){clearInterval(tmr);tmr=null;stopAudio();try{speechSynthesis.cancel()}catch(e){}const auto=X.map((x,i)=>grade(x,A[i])),SG=X.map(()=>0);const Q=X.map((x,i)=>i).filter(i=>needAI(X[i],A[i],auto[i]));let dn=0;X.forEach((x,i)=>rec(x.t,auto[i]===mx(x)&&(x._h||0)<3,Q.includes(i)));touch();
   const tot=()=>X.reduce((a,x,i)=>a+Math.max(auto[i],SG[i]),0);S.ex.push({d:day(),p:tot(),s,max:MX});S.ex=S.ex.slice(-20);save();
   const cm=X.reduce((a,x)=>a+(isOpen(x)?0:mx(x)),0);
   const sum=()=>{const t=tot(),c=X.reduce((a,x,i)=>a+(isOpen(x)?0:auto[i]),0),p=Math.round(t/MX*100);const tp=SUBJ[s].topics.map(tt=>{let g=0,m=0;X.forEach((x,i)=>{if(x.t===tt.id){g+=Math.max(auto[i],SG[i]);m+=mx(x)}});return{tt,g,m}}).filter(o=>o.m);
    return`<div class="small">Próbny egzamin · ${SUBJ[s].n} · wynik</div><div class="big" style="color:${col(p)}">${t}/${MX}</div><p style="font-size:20px;margin:6px 0 18px">${p}% punktów · zamknięte ${c}/${cm} · otwarte ${t-c}/${MX-cm}</p>${Q.length&&dn<Q.length?`<p class="small" style="margin-top:-8px"><span class="spin" aria-hidden="true"></span> Korepetytor ocenia zadania otwarte: ${dn}/${Q.length}…</p>`:''}${tp.map(o=>`<div class="mr"><a href="#lekcja-${o.tt.id}">${o.tt.n}</a>${bar(o.g/o.m*100,col(o.g/o.m*100))}<span>${o.g}/${o.m}</span></div>`).join('')}`};
   V.innerHTML=`<a class="back" href="#test-${s}">‹ Testy</a><div class="q" id="sum">${sum()}</div><h2 style="font-size:28px;margin:34px 0 14px">Przegląd zadań</h2>
-  ${X.map((x,i)=>`<div class="q rvw" data-r="${i}"><div class="qtop"><b style="color:var(--ink)">Zadanie ${i+1}.</b><span class="pts" style="color:${auto[i]===mx(x)?'var(--ok)':SELF.includes(x.k)?'var(--mute)':'var(--bad)'}">${auto[i]}/${mx(x)} pkt</span></div>${body(x,A[i],true)}<details class="sol" ${auto[i]<mx(x)?'open':''}><summary>${x.k==='essay'?'Plan wzorcowy':x.steps?'Rozwiązanie wzorcowe':'Wyjaśnienie'}</summary>${sol(x)}</details>${Q.includes(i)?`<div data-aig>${aiWait}</div>`:''}</div>`).join('')}
+  ${X.map((x,i)=>`<div class="q rvw" data-r="${i}"><div class="qtop"><b style="color:var(--ink)">Zadanie ${x.no||i+1}.</b><span class="pts" style="color:${auto[i]===mx(x)?'var(--ok)':SELF.includes(x.k)?'var(--mute)':'var(--bad)'}">${auto[i]}/${mx(x)} pkt</span></div>${body(x,A[i],true)}<details class="sol" ${auto[i]<mx(x)?'open':''}><summary>${x.k==='essay'?'Plan wzorcowy':x.steps?'Rozwiązanie wzorcowe':'Wyjaśnienie'}</summary>${sol(x)}</details>${Q.includes(i)?`<div data-aig>${aiWait}</div>`:''}</div>`).join('')}
   <div class="row"><a class="btn" href="#korepetytor">Plan powtórek u korepetytora</a><a class="btn g" href="#test-${s}">Wróć do testów</a></div>`;
   V.querySelectorAll('.rvw').forEach(card=>mountPads(card,X[+card.dataset.r],true));
   const upCard=i=>{const card=V.querySelector(`.rvw[data-r="${i}"]`);if(card)card.querySelector('.pts').textContent=`${Math.max(auto[i],SG[i])}/${mx(X[i])} pkt`;document.getElementById('sum').innerHTML=sum();S.ex[S.ex.length-1].p=tot();save()};
@@ -932,7 +961,7 @@ function vPanel(){if(!ME){vLogin();return}const fc=fact(),ex=S.ex.map(e=>({...e,
 /* ---------- routing i animacje ---------- */
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
 const watch=()=>document.querySelectorAll('.rv:not(.in),#lock:not(.in)').forEach(el=>io.observe(el));
-function route(){const h=location.hash.slice(1)||'start';clearInterval(tmr);tmr=null;try{speechSynthesis.cancel()}catch(e){}const app=h!=='start'&&h!=='cennik'&&!h.startsWith('access_token');document.body.classList.toggle('inapp',app);
+function route(){const h=location.hash.slice(1)||'start';clearInterval(tmr);tmr=null;stopAudio();try{speechSynthesis.cancel()}catch(e){}const app=h!=='start'&&h!=='cennik'&&!h.startsWith('access_token');document.body.classList.toggle('inapp',app);
  document.querySelectorAll('nav a.l').forEach(a=>a.classList.toggle('on',h.startsWith(a.dataset.r)));const ac=document.getElementById('acct');ac&&ac.classList.toggle('on',h==='panel'||h==='logowanie');
  if(app){window.scrollTo(0,0);const [v,id]=[h.split('-')[0],h.split('-').slice(1).join('-')];
   const ps=id.split('-'),es=SUBJ[ps[0]]?ps[0]:null,setS=s=>{if(S.subj!==s){S.subj=s;save()}};
