@@ -335,6 +335,13 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:14px;
 .ctx{background:var(--card2);border-radius:16px;padding:16px 18px;margin-bottom:16px;font-size:16.5px;line-height:1.6;max-height:440px;overflow:auto;border-left:4px solid var(--acc)}
 .lis{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 .ans input.wide{width:min(100%,320px)}
+.ai{margin-top:14px;padding:16px 18px;border-radius:16px;background:color-mix(in srgb,var(--acc) 7%,var(--card));border:1px solid color-mix(in srgb,var(--acc) 22%,transparent)}.ai p{margin:10px 0 6px;line-height:1.55}
+.ai.wait{display:flex;align-items:center;gap:10px;color:var(--mute)}.aih{display:flex;align-items:center;gap:10px}.aib{width:26px;height:26px;border-radius:8px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:14px}
+.aic{display:grid;gap:2px;margin-top:10px}.aic div{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:8px 0;border-top:1px solid var(--line)}.aic small{grid-column:1/-1;color:var(--mute);font-size:13.5px}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}@keyframes sp{to{transform:rotate(360deg)}}
+.phw{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 4px}.phb{min-height:40px;padding:0 16px;font-size:15px;cursor:pointer}.thumb{display:block;max-width:min(100%,320px);max-height:260px;border-radius:12px;border:1px solid var(--line);margin:8px 0}
+.lnk{background:none;border:0;color:var(--acc);font:inherit;font-size:14px;cursor:pointer;padding:4px}
+[data-play].on{background:var(--acc);color:#fff}
 .ecr{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--line)}.sg .ecr .o.sm{width:auto;min-width:46px;margin:0;justify-content:center}
 .msub{font-weight:700;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 2px}.msub:first-child{margin-top:0}
 .acr{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}.acr .badge{margin:0 0 0 8px}.acr .btn{min-height:40px;padding:0 16px;font-size:15px}
@@ -470,13 +477,28 @@ const wcTxt=(x,n)=>`Liczba wyrazów: <b>${n}</b>${n&&n<x.min?` – za mało (min
 /* nagrania do zadań ze słuchu: lektor przeglądarki (en-GB), na egzaminie 2 odtworzenia */
 const lim=(x,rev)=>x.noHint&&!rev?2:99;
 const playsLeft=(x,rev)=>{const l=lim(x,rev);return l<99?`Pozostało odtworzeń: ${Math.max(0,l-((x.au&&x.au.n)||0))}`:'Możesz słuchać dowolną liczbę razy.'};
-function voicesEN(){try{const v=speechSynthesis.getVoices();const gb=v.filter(y=>/^en[-_]GB/i.test(y.lang));return gb.length?gb:v.filter(y=>/^en/i.test(y.lang))}catch(e){return[]}}
-try{speechSynthesis.getVoices()}catch(e){}
-function play(x,root,rev){if(!('speechSynthesis' in window)){banner('Brak lektora','Ta przeglądarka nie odtwarza mowy – przeczytaj transkrypcję po sprawdzeniu zadania.');return}
- const au=x.au||(x.au={n:0});if(au.n>=lim(x,rev)){banner('Limit odtworzeń','Na egzaminie każde nagranie słyszysz dwa razy.');return}au.n++;speechSynthesis.cancel();
- const vs=voicesEN(),fem=vs.filter(v=>/female|libby|sonia|kate|serena|hazel|susan|fiona|emma|amy|samantha/i.test(v.name)),mal=vs.filter(v=>/(^|[^e])male|ryan|daniel|george|arthur|oliver|brian|thomas/i.test(v.name));
- x.listen.forEach(([who,txt])=>{const u=new SpeechSynthesisUtterance(txt);u.lang='en-GB';u.rate=.9;const pool=who==='F'?fem:mal;u.voice=pool[0]||vs[0]||null;if(!pool.length)u.pitch=who==='F'?1.15:.8;speechSynthesis.speak(u)});
- root.querySelectorAll('[data-plays]').forEach(el=>el.textContent=playsLeft(x,rev))}
+function voicesEN(){try{const v=speechSynthesis.getVoices()||[];const gb=v.filter(y=>/^en[-_]GB/i.test(y.lang));return gb.length?gb:v.filter(y=>/^en/i.test(y.lang))}catch(e){return[]}}
+try{speechSynthesis.getVoices();speechSynthesis.addEventListener('voiceschanged',()=>{})}catch(e){}
+const SPK=[];/* referencje do wypowiedzi – Chrome potrafi je „zgubić” w trakcie czytania */
+function setPlay(root,on){root.querySelectorAll('[data-play]').forEach(b=>{b.textContent=on?'■ Zatrzymaj':'▶ Odtwórz nagranie';b.classList.toggle('on',on)})}
+function noVoice(root,x,why){const box=root.querySelector('[data-novoice]');if(!box)return;
+ box.innerHTML=`<b>Nie udało się odtworzyć nagrania na tym urządzeniu.</b> ${why==='nolang'||why==='language-unavailable'||why==='voice-unavailable'?'Brakuje angielskiego głosu lektora.':'Sprawdź, czy dźwięk jest włączony (na iPhonie przełącznik wyciszenia blokuje lektora) i spróbuj jeszcze raz.'} <button class="btn g" type="button" data-tr>Pokaż tekst nagrania</button>`;box.hidden=false;
+ box.querySelector('[data-tr]').onclick=()=>{box.innerHTML=x.listen.map(([w,s])=>`<p style="margin:6px 0">${x.listen.length>1?`<b>${w==='F'?'Kobieta':'Mężczyzna'}:</b> `:''}${s}</p>`).join('')}}
+function play(x,root,rev){
+ if(!('speechSynthesis' in window)||!window.SpeechSynthesisUtterance){noVoice(root,x,'nolang');return}
+ const ss=speechSynthesis;
+ if(ss.speaking||ss.pending){ss.cancel();setPlay(root,false);return}          /* drugi klik = stop (bez wyścigu cancel→speak) */
+ const au=x.au||(x.au={n:0});if(au.n>=lim(x,rev)){banner('Limit odtworzeń','Na egzaminie każde nagranie słyszysz dwa razy.');return}
+ try{ss.resume()}catch(e){}
+ const vs=voicesEN(),fem=vs.filter(v=>/female|libby|sonia|kate|serena|hazel|susan|fiona|emma|amy|samantha|martha|stephanie/i.test(v.name)),mal=vs.filter(v=>/(^|[^e])male|ryan|daniel|george|arthur|oliver|brian|thomas|rishi/i.test(v.name));
+ let started=false,failed=false;SPK.length=0;const nb=root.querySelector('[data-novoice]');if(nb)nb.hidden=true;
+ x.listen.forEach(([who,txt],i)=>{const u=new SpeechSynthesisUtterance(txt),pool=who==='F'?fem:mal,v=pool[0]||vs[0];if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=.9;if(!pool.length)u.pitch=who==='F'?1.15:.85;
+  u.onstart=()=>{if(!started){started=true;au.n++;root.querySelectorAll('[data-plays]').forEach(el=>el.textContent=playsLeft(x,rev))}};
+  u.onend=()=>{if(i===x.listen.length-1)setPlay(root,false)};
+  u.onerror=ev=>{setPlay(root,false);if(!failed&&!['interrupted','canceled'].includes(ev.error)){failed=true;ss.cancel();noVoice(root,x,ev.error)}};
+  SPK.push(u);ss.speak(u)});
+ setPlay(root,true);
+ setTimeout(()=>{if(!started&&!failed){ss.cancel();setPlay(root,false);noVoice(root,x,vs.length?'':'nolang')}},4000)}
 const HN=['Co to za zadanie?','Jak się do tego zabrać?','Pierwszy krok'];
 function hintsHTML(x){const n=x._h||0;return`<div class="hints">${x.h.slice(0,n).map((t,i)=>`<div class="hint"><b>Podpowiedź ${i+1}: ${HN[i]}</b>${t}</div>`).join('')}${n<3?`<button class="hbtn" data-hint>${n?'Kolejna podpowiedź':'Potrzebujesz podpowiedzi?'}<span>${n}/3</span></button>`:''}</div>`}
 function bindHints(root,x){root.querySelectorAll('[data-hint]').forEach(b=>b.onclick=e=>{e.stopPropagation();x._h=(x._h||0)+1;const box=b.closest('.hints');box.outerHTML=hintsHTML(x);bindHints(root,x);const hs=root.querySelectorAll('.hint');if(hs.length)hs[hs.length-1].scrollIntoView({block:'nearest',behavior:'smooth'})})}
@@ -484,12 +506,12 @@ function bindHints(root,x){root.querySelectorAll('[data-hint]').forEach(b=>b.onc
 /* ---------- renderowanie i ocenianie zadań ---------- */
 const KIND={abcd:'Wybierz właściwą odpowiedź spośród podanych.',pf:'Oceń prawdziwość zdań. Wybierz P, jeśli zdanie jest prawdziwe, albo F – jeśli jest fałszywe.',dob:'Uzupełnij zdania. Wybierz odpowiedź spośród oznaczonych literami A i B oraz spośród oznaczonych literami C i D.',tn:'Wybierz T (tak) albo N (nie) i jego uzasadnienie spośród 1–3.',open:'Zadanie otwarte. Zapisz obliczenia i odpowiedź.',proof:'Zadanie otwarte. Zapisz pełne uzasadnienie.',txt:'Uzupełnij – wpisz odpowiedź.',short:'Zadanie otwarte. Odpowiedz własnymi słowami.',essay:'Wypowiedź pisemna.'};
 function cl(rev,key,ch){return rev?(key?'ok':ch?'no':''):(ch?'sel':'')}
-function body(x,A,rev){const dis=rev?'disabled':'';let h=`<div class="kind">${KIND[x.k]} <span>(0–${mx(x)} pkt)</span></div>${x.ctx?`<div class="ctx">${x.ctx}</div>`:''}${x.listen?`<div class="lis"><button class="btn g" data-play type="button">▶ Odtwórz nagranie</button><span class="small" data-plays>${playsLeft(x,rev)}</span></div>`:''}`;
+function body(x,A,rev){const dis=rev?'disabled':'';let h=`<div class="kind">${KIND[x.k]} <span>(0–${mx(x)} pkt)</span></div>${x.ctx?`<div class="ctx">${x.ctx}</div>`:''}${x.listen?`<div class="lis"><button class="btn g" data-play type="button">▶ Odtwórz nagranie</button><span class="small" data-plays>${playsLeft(x,rev)}</span></div><div class="small" style="margin:-8px 0 14px">Włącz dźwięk. Na iPhonie wyłącz przełącznik wyciszenia – inaczej lektor milczy.</div><div class="fb" data-novoice hidden></div>`:''}`;
  if(x.k==='essay'){const c=(A&&A.c)||0,E=x.choose?x.choose[c]:x,n=words(A&&A.w);x._wc=n;
   h+=`${x.choose&&!rev?`<div class="seg">${x.choose.map((o,i)=>`<button class="sgb ${c===i?'on':''}" data-i="c" data-v="${i}" type="button">Temat ${i+1}: ${o.kind}</button>`).join('')}</div>`:''}<div class="tq">${E.q}</div>
   <div class="small">${x.max?`Długość: ${x.min}–${x.max} wyrazów.`:`Co najmniej ${x.min} wyrazów.`} Plan wzorcowy zobaczysz po sprawdzeniu.</div>
   <textarea data-i="w" rows="12" ${dis} aria-label="Twoja praca">${esc(A&&A.w)}</textarea><div class="small" data-wc>${wcTxt(x,n)}</div>
-  ${rev?'':`<label class="chk"><input type="checkbox" data-i="paper" ${A&&A.paper?'checked':''}> <span>Piszę na kartce – po sprawdzeniu ocenię pracę według kryteriów.</span></label>`}`;
+  ${rev?(x._img?`<img class="thumb" src="${x._img}" alt="Zdjęcie pracy">`:''):`<label class="chk"><input type="checkbox" data-i="paper" ${A&&A.paper?'checked':''}> <span>Piszę na kartce – dodam zdjęcie pracy do oceny.</span></label>${A&&A.paper?photoHTML(x):''}`}`;
   if(!rev&&x.h&&!x.noHint)h+=hintsHTML(x);return h}
  h+=`<div class="tq">${x.q}</div>${x.fig?`<div class="fig">${x.fig}</div>`:''}`;
  if(x.k==='abcd')h+=x.o.map((o,i)=>`<button class="o ${cl(rev,i===x.a,A===i)}" data-v="${i}" ${dis}><span class="L">${'ABCD'[i]}</span><span>${o}</span></button>`).join('');
@@ -500,18 +522,20 @@ function body(x,A,rev){const dis=rev?'disabled':'';let h=`<div class="kind">${KI
  const hasD=x._dr&&x._dr.s.length;
  if(!['open','proof','short','txt'].includes(x.k)&&(!rev||hasD))h+=`<details class="bz" ${x._bz||rev?'open':''}><summary>${rev?'Twój brudnopis':'Brudnopis (rysuj palcem lub rysikiem)'}</summary><div data-pad="300"></div></details>`;
  if(['open','proof','short'].includes(x.k)){const m=x._m||(x._m=x.k!=='short'&&matchMedia('(pointer:coarse)').matches?'d':'t');const tw=A&&(A.w||'').trim();
-  h+=rev?`${hasD?'<div class="small">Twój brudnopis</div><div data-pad="420"></div>':''}${tw?`<textarea rows="3" disabled>${esc(A.w)}</textarea>`:''}`:`<div class="small">${x.k==='open'?'Zapisz tok rozwiązania – na egzaminie punkty dostajesz za kolejne etapy, nie tylko za wynik.':x.k==='short'?'Odpowiedz pełnym zdaniem – oceniana jest treść odpowiedzi.':'Zapisz pełne uzasadnienie.'}</div><div class="seg" role="tablist"><button class="sgb ${m==='d'?'on':''}" data-m="d">Rysuj</button><button class="sgb ${m==='t'?'on':''}" data-m="t">Pisz</button></div><div data-pad="420" ${m==='d'?'':'hidden'}></div><textarea id="w" data-i="w" rows="5" ${m==='t'?'':'hidden'} aria-label="Brudnopis">${esc(A&&A.w)}</textarea>`;
+  h+=rev?`${hasD?'<div class="small">Twój brudnopis</div><div data-pad="420"></div>':''}${tw?`<textarea rows="3" disabled>${esc(A.w)}</textarea>`:''}${x._img?`<img class="thumb" src="${x._img}" alt="Zdjęcie rozwiązania">`:''}`:`<div class="small">${x.k==='open'?'Zapisz tok rozwiązania – na egzaminie punkty dostajesz za kolejne etapy, nie tylko za wynik.':x.k==='short'?'Odpowiedz pełnym zdaniem – oceniana jest treść odpowiedzi.':'Zapisz pełne uzasadnienie.'}</div><div class="seg" role="tablist"><button class="sgb ${m==='d'?'on':''}" data-m="d">Rysuj</button><button class="sgb ${m==='t'?'on':''}" data-m="t">Pisz</button></div><div data-pad="420" ${m==='d'?'':'hidden'}></div><textarea id="w" data-i="w" rows="5" ${m==='t'?'':'hidden'} aria-label="Brudnopis">${esc(A&&A.w)}</textarea>${photoHTML(x)}`;
   h+=`${x.k==='open'?`<label class="ans">Odpowiedź: <input data-i="v" inputmode="decimal" autocomplete="off" value="${esc(A&&A.v)}" ${dis}> ${x.unit}</label>`:''}${rev&&x.k==='open'?`<div class="small">Poprawny wynik: <b>${f(x.ans)} ${x.unit}</b></div>`:''}`;}
  if(!rev&&x.h&&!x.noHint)h+=hintsHTML(x);
  return h}
 function upd(x,A,i,v){if(x.k==='essay'&&i==='c'){const a={...(A||{}),c:+v};const o=x.choose[a.c];x.q=o.q;x.steps=o.steps;return a}if(x.k==='abcd')return +v;if(x.k==='pf'){const a=[...(A||[])];a[i]=v==='true';return a}if(x.k==='dob'){const a=[...(A||[])];a[i]=+v;return a}if(x.k==='tn'){const a={...(A||{})};if(i==='t')a.t=v;else a.u=+v;return a}const a={...(A||{})};a[i]=v;return a}
 function grade(x,A){if(A==null)return 0;switch(x.k){case'abcd':return A===x.a?1:0;case'pf':return x.s.every(([,v],i)=>A[i]===v)?1:0;case'dob':return x.a.every((v,i)=>A[i]===v)?1:0;case'tn':return A.t===x.a&&A.u===x.ua?1:0;case'open':{const n=num(A.v);return n!=null&&Math.abs(n-x.ans)<.011?x.pts:0}case'txt':return x.acc.some(a=>norm(a)===norm(A.v))?1:0;default:return 0}}
-const done=(x,A)=>x.k==='essay'?!!(A&&((A.w||'').trim()||A.paper)):(x.k==='proof'||x.k==='short')?!!((A&&(A.w||'').trim())||(x._dr&&x._dr.s.length)):A!=null&&({pf:()=>A[0]!=null&&A[1]!=null,dob:()=>A[0]!=null&&A[1]!=null,tn:()=>A.t&&A.u!=null,open:()=>(A.v||'').trim(),txt:()=>(A.v||'').trim()}[x.k]||(()=>true))();
+const done=(x,A)=>x.k==='essay'?!!(A&&((A.w||'').trim()||A.paper)):(x.k==='proof'||x.k==='short')?!!((A&&(A.w||'').trim())||(x._dr&&x._dr.s.length)||x._img):A!=null&&({pf:()=>A[0]!=null&&A[1]!=null,dob:()=>A[0]!=null&&A[1]!=null,tn:()=>A.t&&A.u!=null,open:()=>(A.v||'').trim(),txt:()=>(A.v||'').trim()}[x.k]||(()=>true))();
 const PEN=[null,'#0071e3','#d70015'];
 const IC={er:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 16l9-9 6 6-7 7H8z"/><path d="M12 20h8"/></svg>',un:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>',cl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',pl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'};
 function mountPads(root,x,rev,onCh){
  bindHints(root,x);
  root.querySelectorAll('[data-play]').forEach(b=>b.onclick=e=>{e.stopPropagation();play(x,root,rev)});
+ root.querySelectorAll('[data-photo]').forEach(inp=>inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;try{x._img=await shrink(f);const host=inp.closest('.phw');if(host)host.outerHTML=photoHTML(x);mountPads(root,x,rev,onCh);onCh&&onCh()}catch(e){banner('Nie udało się wczytać zdjęcia','Spróbuj zrobić zdjęcie jeszcze raz.')}});
+ root.querySelectorAll('[data-phdel]').forEach(b=>b.onclick=()=>{x._img=null;const host=b.closest('.phw');if(host)host.outerHTML=photoHTML(x);mountPads(root,x,rev,onCh);onCh&&onCh()});
  root.querySelectorAll('details.bz').forEach(d=>d.ontoggle=()=>{if(!rev)x._bz=d.open});
  root.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{x._m=b.dataset.m;root.querySelectorAll('[data-m]').forEach(y=>y.classList.toggle('on',y===b));const p=root.querySelector('[data-pad]'),w=root.querySelector('textarea[data-i]');if(p)p.hidden=x._m!=='d';if(w){w.hidden=x._m!=='t';if(!w.hidden)w.focus()}});
  root.querySelectorAll('[data-pad]').forEach(host=>{const D=x._dr||(x._dr={s:[],h:+host.dataset.pad,c:0,er:false});host.className='pad'+(rev?' ro':'');
@@ -520,7 +544,7 @@ function mountPads(root,x,rev,onCh){
   const ink=()=>getComputedStyle(host).color;
   function seg(st,i){const P=st.p,a=P[i-1]||P[i],b=P[i];ctx.globalCompositeOperation=st.e?'destination-out':'source-over';ctx.strokeStyle=st.e?'#000':(PEN[st.c]||ink());ctx.lineWidth=(st.e?22:2.6)*(.45+b[2]);ctx.beginPath();ctx.moveTo(a[0]*W,a[1]*W);ctx.lineTo(b[0]*W+(a===b?.01:0),b[1]*W);ctx.stroke()}
   function paint(){ctx.clearRect(0,0,W,D.h);ctx.lineCap=ctx.lineJoin='round';D.s.forEach(st=>{for(let i=0;i<st.p.length;i++)seg(st,i)})}
-  function size(){W=host.clientWidth;if(!W)return;const r=devicePixelRatio||1;cv.width=W*r;cv.height=D.h*r;cv.style.height=D.h+'px';ctx.setTransform(r,0,0,r,0,0);paint()}
+  function size(){W=host.clientWidth;if(!W)return;D.w=W;const r=devicePixelRatio||1;cv.width=W*r;cv.height=D.h*r;cv.style.height=D.h+'px';ctx.setTransform(r,0,0,r,0,0);paint()}
   const ro=new ResizeObserver(size);ro.observe(host);size();
   if(rev)return;
   const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.width,e.pointerType==='mouse'?.5:(e.pressure||.5)]};
@@ -546,6 +570,34 @@ function essHTML(x){const sel=x._sel||(x._sel=x.crit.map(()=>0)),pol=x.min>=200,
 function sgPick(card,x,e){const b=e.target.closest('[data-sg],[data-ec]');if(!b)return null;
  if(b.dataset.ec!=null){x._sel[+b.dataset.ec]=+b.dataset.v;card.querySelectorAll(`[data-ec="${b.dataset.ec}"]`).forEach(y=>y.classList.toggle('sel',y===b));const tt=essTot(x),el=card.querySelector('[data-est] b');if(el)el.textContent=tt;return tt}
  card.querySelectorAll('[data-sg]').forEach(y=>y.classList.toggle('sel',y===b));return +b.dataset.sg}
+
+/* ---------- zdjęcie rozwiązania / pracy ---------- */
+const photoHTML=x=>`<div class="phw"><label class="btn g phb"><input type="file" accept="image/*" data-photo hidden>${x._img?'Zmień zdjęcie':'Dodaj zdjęcie kartki'}</label>${x._img?`<img class="thumb" src="${x._img}" alt="Zdjęcie rozwiązania"><button class="lnk" type="button" data-phdel>Usuń zdjęcie</button>`:''}</div>`;
+function shrink(file){return new Promise((ok,no)=>{const fr=new FileReader();fr.onerror=no;fr.onload=()=>{const im=new Image();im.onerror=no;im.onload=()=>{const s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.8))};im.src=fr.result};fr.readAsDataURL(file)})}
+/* rysunek z brudnopisu jako obraz (białe tło) – do oceny */
+function drawJPG(x){const D=x._dr;if(!D||!D.s||!D.s.length||!D.w)return null;let my=0;D.s.forEach(st=>st.p.forEach(p=>{if(p[1]>my)my=p[1]}));const W=1000,H=Math.max(200,Math.min(2400,Math.round((my+.05)*W)));
+ const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.lineCap=g.lineJoin='round';
+ D.s.forEach(st=>{g.globalCompositeOperation=st.e?'destination-out':'source-over';g.strokeStyle=st.e?'#000':(PEN[st.c]||'#111');for(let i=1;i<st.p.length;i++){const a=st.p[i-1],b=st.p[i];g.lineWidth=(st.e?22:2.6)*(.45+b[2])*W/D.w;g.beginPath();g.moveTo(a[0]*W,a[1]*W);g.lineTo(b[0]*W,b[1]*W);g.stroke()}});
+ const o=document.createElement('canvas');o.width=W;o.height=H;const og=o.getContext('2d');og.fillStyle='#fff';og.fillRect(0,0,W,H);og.drawImage(c,0,0);return o.toDataURL('image/jpeg',.82)}
+
+/* ---------- automatyczna ocena zadań otwartych (korepetytor) ---------- */
+const needAI=(x,A,g)=>SELF.includes(x.k)||(x.k==='open'&&g<mx(x));
+const hasWork=(x,A)=>!!((A&&(A.w||'').trim())||x._img||(x._dr&&x._dr.s&&x._dr.s.length));
+const aiWait='<div class="ai wait"><span class="spin" aria-hidden="true"></span> Korepetytor sprawdza odpowiedź…</div>';
+function recM(t,ok){(S.m[t]=S.m[t]||[]).push(ok?1:0);if(S.m[t].length>10)S.m[t].shift()}
+async function aiGrade(x,A){const err=(m,c)=>Object.assign(new Error(m),{code:c});
+ if(x.k==='open'&&!hasWork(x,A))return x._ai={points:0,max:mx(x),criteria:[],feedback:'Wynik jest błędny, a nie zapisano toku rozwiązania – 0 pkt.',improve:'Zapisz obliczenia tekstem, rysikiem albo dodaj zdjęcie kartki – za poprawne etapy dostaniesz punkty częściowe.'};
+ if(x.k==='essay'&&!(A&&(A.w||'').trim())&&!x._img)throw err('Dodaj zdjęcie pracy napisanej na kartce albo wpisz ją w pole tekstowe, aby korepetytor mógł ją ocenić.','nowork');
+ if(!ME||!SB)throw err('Zaloguj się (konto jest darmowe), a korepetytor oceni Twoją odpowiedź. Na razie oceń się według kryteriów:','login');
+ const{data:{session}}=await SB.auth.getSession();if(!session)throw err('Sesja wygasła – zaloguj się ponownie.','login');
+ const task={s:subjOf(x.t),k:x.k,q:x.q,ctx:x.ctx||'',pts:mx(x),kr:x.kr||[],steps:x.steps||[],e:x.e||'',ans:x.ans??null,unit:x.unit||'',crit:x.crit||null,min:x.min||0,max:x.max||0};
+ const answer={text:(A&&A.w)||'',final:x.k==='open'?String((A&&A.v)||''):'',words:x.k==='essay'?words(A&&A.w):0,image:x._img||drawJPG(x)};
+ let r;try{r=await fetch('/.netlify/functions/grade',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({task,answer})})}catch(e){throw err('Brak połączenia z internetem.','busy')}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw err(j.error||'Nie udało się ocenić odpowiedzi.',j.code||'busy');return x._ai=j}
+function aiHTML(x){const r=x._ai;return`<div class="ai"><div class="aih"><span class="aib" aria-hidden="true">8</span><b>Ocena korepetytora: ${r.points}/${r.max} pkt</b></div>
+ ${r.criteria&&r.criteria.length?`<div class="aic">${r.criteria.map(c=>`<div><span>${esc(c.name)}</span><b>${c.points}/${c.max}</b>${c.comment?`<small>${esc(c.comment)}</small>`:''}</div>`).join('')}</div>`:''}
+ ${r.feedback?`<p>${esc(r.feedback)}</p>`:''}${r.improve?`<p class="small"><b>Co poprawić:</b> ${esc(r.improve)}</p>`:''}<div class="small" style="opacity:.7">Ocena automatyczna według kryteriów CKE.</div></div>`}
+const aiFail=(x,e,cur,auto)=>`<div class="small" style="color:var(--bad);margin-top:12px">${esc(e.message)}${e.code==='busy'?' <button class="lnk" type="button" data-retry>Spróbuj ponownie</button>':''}</div>${sgHTML(x,cur,auto)}`;
 
 /* ---------- stan ucznia ---------- */
 /* ---------- konto ucznia: Supabase (logowanie, plan, zapis postępów) ---------- */
@@ -578,7 +630,7 @@ async function loadProfile(user){
  if(!same)loadLocal();renderAcct();await pull();
  refreshView()}
 /* przerysuj bieżący widok, ale nie przerywaj rozwiązywania quizu ani egzaminu */
-function refreshView(){const h=location.hash.slice(1);if(!/^(quiz|trening|egzamin|nowe-haslo)/.test(h))route()}
+function refreshView(){const h=location.hash.slice(1);if(!/^(quiz|trening|egzamin|nowe-haslo)/.test(h)||V.querySelector('.lockc'))route()}
 /* Linki z maili (potwierdzenie konta, reset hasła) wracają z ?code=… albo ?token_hash=…&type=… */
 const QP=new URLSearchParams(location.search),FROM_LINK=QP.has('code')||QP.has('token_hash'),WANT_RESET=QP.get('reset')==='1'||QP.get('type')==='recovery';
 let recovering=false,linkErr='';
@@ -667,9 +719,10 @@ function practice(list,{title,back,endless,onTask}){let i=0,got=0,max=0,wrong={}
  function show(){if(endless&&!q.length)q=expand(pick(e=>e.t===endless&&(only||e.k!=='essay'),1));const x=endless?q.shift():list[i];let A,chk=false,sg=0;
   V.innerHTML=`<a class="back" href="#${back}">‹ Zakończ</a><div class="q"><div class="qtop"><span>${title}</span><span>${endless?`Wynik: ${got} / ${max} pkt`:`${i+1} / ${list.length}`}</span></div>${endless?'':`<div class="pbar"><b style="width:${i/list.length*100}%"></b></div>`}<div id="tb"></div><div id="fb"></div><div class="row" id="act"><button class="btn" id="chk">Sprawdź</button></div></div>`;
   const tb=document.getElementById('tb'),draw=()=>{tb.innerHTML=body(x,A,chk);mountPads(tb,x,chk)};draw();bindT(tb,x,()=>A,v=>A=v,()=>{if(!chk)draw()});
-  document.getElementById('chk').onclick=()=>{if(!done(x,A)){banner('Najpierw odpowiedz',x.k==='essay'?'Napisz pracę albo zaznacz, że piszesz na kartce.':'Zaznacz odpowiedź albo wpisz wynik, a potem sprawdź.');return}chk=true;try{speechSynthesis.cancel()}catch(e){}draw();const g=grade(x,A),m=mx(x),hu=x._h||0,self=SELF.includes(x.k);rec(x.t,g===m&&hu<3,self);got+=g;max+=m;if(g<m&&!self)wrong[x.t]=1;if(onTask)onTask(x,g===m);touch();
-   const fb=document.getElementById('fb');fb.innerHTML=`<div class="fb"><b style="color:${g===m?'var(--ok)':self?'var(--ink)':'var(--bad)'}">${g===m?(m>1?`Pełne rozwiązanie – ${m} pkt!`:'Dobrze!'):x.k==='essay'?'Porównaj pracę z planem wzorcowym i oceń ją według kryteriów.':self?'Porównaj z odpowiedzią wzorcową i oceń się.':'Nie tym razem.'}${hu?` <span class="small">(z ${hu} ${hu===1?'podpowiedzią':'podpowiedziami'}${hu===3?' – ten temat wróci w powtórkach':''})</span>`:''}</b>${sol(x)}</div>${x.pts?sgHTML(x,sg,g):''}`;
+  document.getElementById('chk').onclick=()=>{if(!done(x,A)){banner('Najpierw odpowiedz',x.k==='essay'?'Napisz pracę albo zaznacz, że piszesz na kartce.':'Zaznacz odpowiedź albo wpisz wynik, a potem sprawdź.');return}chk=true;try{speechSynthesis.cancel()}catch(e){}draw();const g=grade(x,A),m=mx(x),hu=x._h||0,self=needAI(x,A,g);rec(x.t,g===m&&hu<3,self);got+=g;max+=m;if(g<m&&!self)wrong[x.t]=1;if(onTask)onTask(x,g===m);touch();
+   const fb=document.getElementById('fb');fb.innerHTML=`<div class="fb"><b style="color:${g===m?'var(--ok)':self?'var(--ink)':'var(--bad)'}">${g===m?(m>1?`Pełne rozwiązanie – ${m} pkt!`:'Dobrze!'):self?(x.k==='essay'?'Plan wzorcowy – ocena korepetytora poniżej.':x.k==='open'?'Wynik się nie zgadza – korepetytor sprawdza tok rozwiązania.':'Odpowiedź wzorcowa – ocena korepetytora poniżej.'):'Nie tym razem.'}${hu?` <span class="small">(z ${hu} ${hu===1?'podpowiedzią':'podpowiedziami'}${hu===3?' – ten temat wróci w powtórkach':''})</span>`:''}</b>${sol(x)}</div>${self?`<div id="aig">${aiWait}</div>`:''}`;
    fb.onclick=e=>{const l=sgPick(fb,x,e);if(l==null)return;got+=l-sg;sg=l};
+   if(self){const box=document.getElementById('aig');const go=()=>{box.innerHTML=aiWait;aiGrade(x,A).then(r=>{got+=r.points-sg;sg=r.points;recM(x.t,r.points===m&&hu<3);if(r.points<m)wrong[x.t]=1;save();box.innerHTML=aiHTML(x)}).catch(e=>{box.innerHTML=aiFail(x,e,sg,g);const rb=box.querySelector('[data-retry]');if(rb)rb.onclick=ev=>{ev.stopPropagation();go()}})};go()}
    const last=!endless&&i===list.length-1;document.getElementById('act').innerHTML=`<button class="btn" id="nx">${last?'Zobacz wynik':'Dalej'}</button>`;document.getElementById('nx').onclick=()=>{i++;last?end():show();scrollTo(0,0)}}}
  function end(){const p=max?Math.round(got/max*100):0;const ws=Object.keys(wrong);
   V.innerHTML=`<a class="back" href="#${back}">‹ Wróć</a><div class="q"><div class="small">${title}</div><div class="big" style="color:${col(p)}">${got}/${max} pkt</div><p style="font-size:20px">${p}% punktów. ${p>=80?'Świetna robota!':p>=50?'Dobrze, ale warto jeszcze potrenować.':'Spokojnie – korepetytor dorzuci Ci ten temat do powtórki.'}</p>
@@ -690,14 +743,14 @@ function vTest(s){const I=EXI[s],ex=exOf(s),last=ex[ex.length-1];V.innerHTML=`<h
 <div class="box rv"><h3>Quiz z działu</h3>${SUBJ[s].topics.map(t=>{const p=score(t.id);return`<div class="mr"><a href="#quiz-${t.id}">${t.n}</a>${bar(p,col(p))}<span>${p==null?'–':p+'%'}</span></div>`}).join('')}</div>`}
 
 function buildExam(s){const ord=a=>a.sort((p,q)=>TI[p.t]-TI[q.t]);
- if(s==='pol'){const lit=['pl-t-pt','pl-t-tren','pl-t-dz'];const g1=pick(e=>e.s==='pol'&&e.grp&&lit.includes(e.id),1),g2=pick(e=>e.s==='pol'&&e.grp&&!lit.includes(e.id),1);
+ if(s==='pol'){const g1=pick(e=>e.s==='pol'&&e.grp&&e.lit,1),g2=pick(e=>e.s==='pol'&&e.grp&&!e.lit,1);
   const e1=expand(g1),e2=expand(g2);let p=[...e1,...e2].reduce((a,x)=>a+mx(x),0);const one=[],tps=SUBJ.pol.topics.map(t=>t.id).filter(id=>id!=='pl_wypr');let k=0;
   while(p<25&&k<60){const id=tps[k++%tps.length];const e=pick(x=>x.t===id&&!x.grp&&x.k!=='essay',1)[0];if(!e)continue;const x=make(e);if(one.some(y=>y.q===x.q))continue;one.push(x);p+=mx(x)}
-  const ea=make(pick(e=>e.s==='pol'&&e.k==='essay'&&/^pl-ess-[012]$/.test(e.id),1)[0]),ec=make(pick(e=>e.s==='pol'&&e.k==='essay'&&/^pl-ess-[34]$/.test(e.id),1)[0]);
+  const ea=make(pick(e=>e.s==='pol'&&e.k==='essay'&&e.arg,1)[0]),ec=make(pick(e=>e.s==='pol'&&e.k==='essay'&&!e.arg,1)[0]);
   const ess={...ea,id:'pl-ess-x',choose:[{q:ea.q,steps:ea.steps,kind:/przemówienie/.test(ea.q)?'przemówienie':'rozprawka'},{q:ec.q,steps:ec.steps,kind:'opowiadanie'}]};
   return[...e1,...ord(one),...e2,ess]}
  if(s==='ang'){const Ls=expand(pick(e=>e.s==='ang'&&e.grp&&e.id.startsWith('en-l-'),3)),Rd=expand(pick(e=>e.s==='ang'&&e.grp&&e.id.startsWith('en-r-'),3)),F=pick(e=>e.t==='en_func',10).map(make);
-  const gram=['en_present','en_past','en_future','en_modal','en_adj','en_struct'],G=[];let k=0;
+  const gram=['en_present','en_past','en_future','en_modal','en_adj','en_struct','en_rl'],G=[];let k=0;
   while(G.length<17&&k<120){const id=gram[k++%gram.length];const e=pick(x=>x.t===id&&!x.grp,1)[0];if(!e)continue;const x=make(e);if(G.some(y=>y.q===x.q))continue;G.push(x)}
   return[...Ls,...F,...Rd,...ord(G),make(pick(e=>e.t==='en_write',1)[0])]}
  const pk=[];T.forEach(tt=>pk.push(...pick(e=>e.t===tt.id&&!e.pts,1)));pk.push(...pick(e=>e.s==='mat'&&!e.pts&&!pk.includes(e),6));
@@ -720,15 +773,18 @@ function vEgzamin(s,learn){const X=buildExam(s),A=Array(X.length),MX=X.reduce((a
   document.getElementById('fin').onclick=()=>{conf=true;show();document.getElementById('cf').scrollIntoView({block:'center'})};
   if(conf){document.getElementById('yes').onclick=finish;document.getElementById('no').onclick=()=>{conf=false;show()}}
   tick()}
- function finish(){clearInterval(tmr);tmr=null;try{speechSynthesis.cancel()}catch(e){}const auto=X.map((x,i)=>grade(x,A[i])),SG=X.map(()=>0);X.forEach((x,i)=>rec(x.t,auto[i]===mx(x)&&(x._h||0)<3,SELF.includes(x.k)));touch();
+ function finish(){clearInterval(tmr);tmr=null;try{speechSynthesis.cancel()}catch(e){}const auto=X.map((x,i)=>grade(x,A[i])),SG=X.map(()=>0);const Q=X.map((x,i)=>i).filter(i=>needAI(X[i],A[i],auto[i]));let dn=0;X.forEach((x,i)=>rec(x.t,auto[i]===mx(x)&&(x._h||0)<3,Q.includes(i)));touch();
   const tot=()=>X.reduce((a,x,i)=>a+Math.max(auto[i],SG[i]),0);S.ex.push({d:day(),p:tot(),s,max:MX});S.ex=S.ex.slice(-20);save();
   const cm=X.reduce((a,x)=>a+(isOpen(x)?0:mx(x)),0);
   const sum=()=>{const t=tot(),c=X.reduce((a,x,i)=>a+(isOpen(x)?0:auto[i]),0),p=Math.round(t/MX*100);const tp=SUBJ[s].topics.map(tt=>{let g=0,m=0;X.forEach((x,i)=>{if(x.t===tt.id){g+=Math.max(auto[i],SG[i]);m+=mx(x)}});return{tt,g,m}}).filter(o=>o.m);
-   return`<div class="small">Próbny egzamin · ${SUBJ[s].n} · wynik</div><div class="big" style="color:${col(p)}">${t}/${MX}</div><p style="font-size:20px;margin:6px 0 18px">${p}% punktów · zamknięte ${c}/${cm} · otwarte ${t-c}/${MX-cm}</p>${X.some(x=>SELF.includes(x.k)||x.k==='open')?'<p class="small" style="margin-top:-8px">Zadania otwarte oceń niżej według kryteriów – wynik zaktualizuje się od razu.</p>':''}${tp.map(o=>`<div class="mr"><a href="#lekcja-${o.tt.id}">${o.tt.n}</a>${bar(o.g/o.m*100,col(o.g/o.m*100))}<span>${o.g}/${o.m}</span></div>`).join('')}`};
+   return`<div class="small">Próbny egzamin · ${SUBJ[s].n} · wynik</div><div class="big" style="color:${col(p)}">${t}/${MX}</div><p style="font-size:20px;margin:6px 0 18px">${p}% punktów · zamknięte ${c}/${cm} · otwarte ${t-c}/${MX-cm}</p>${Q.length&&dn<Q.length?`<p class="small" style="margin-top:-8px"><span class="spin" aria-hidden="true"></span> Korepetytor ocenia zadania otwarte: ${dn}/${Q.length}…</p>`:''}${tp.map(o=>`<div class="mr"><a href="#lekcja-${o.tt.id}">${o.tt.n}</a>${bar(o.g/o.m*100,col(o.g/o.m*100))}<span>${o.g}/${o.m}</span></div>`).join('')}`};
   V.innerHTML=`<a class="back" href="#test-${s}">‹ Testy</a><div class="q" id="sum">${sum()}</div><h2 style="font-size:28px;margin:34px 0 14px">Przegląd zadań</h2>
-  ${X.map((x,i)=>`<div class="q rvw" data-r="${i}"><div class="qtop"><b style="color:var(--ink)">Zadanie ${i+1}.</b><span class="pts" style="color:${auto[i]===mx(x)?'var(--ok)':SELF.includes(x.k)?'var(--mute)':'var(--bad)'}">${auto[i]}/${mx(x)} pkt</span></div>${body(x,A[i],true)}<details class="sol" ${auto[i]<mx(x)?'open':''}><summary>${x.k==='essay'?'Plan wzorcowy':x.steps?'Rozwiązanie wzorcowe':'Wyjaśnienie'}</summary>${sol(x)}</details>${x.pts?sgHTML(x,0,auto[i]):''}</div>`).join('')}
+  ${X.map((x,i)=>`<div class="q rvw" data-r="${i}"><div class="qtop"><b style="color:var(--ink)">Zadanie ${i+1}.</b><span class="pts" style="color:${auto[i]===mx(x)?'var(--ok)':SELF.includes(x.k)?'var(--mute)':'var(--bad)'}">${auto[i]}/${mx(x)} pkt</span></div>${body(x,A[i],true)}<details class="sol" ${auto[i]<mx(x)?'open':''}><summary>${x.k==='essay'?'Plan wzorcowy':x.steps?'Rozwiązanie wzorcowe':'Wyjaśnienie'}</summary>${sol(x)}</details>${Q.includes(i)?`<div data-aig>${aiWait}</div>`:''}</div>`).join('')}
   <div class="row"><a class="btn" href="#korepetytor">Plan powtórek u korepetytora</a><a class="btn g" href="#test-${s}">Wróć do testów</a></div>`;
-  V.querySelectorAll('.rvw').forEach(card=>mountPads(card,X[+card.dataset.r],true));V.querySelectorAll('.rvw').forEach(card=>card.onclick=e=>{const i=+card.dataset.r,l=sgPick(card,X[i],e);if(l==null)return;SG[i]=l;card.querySelector('.pts').textContent=`${Math.max(auto[i],SG[i])}/${mx(X[i])} pkt`;document.getElementById('sum').innerHTML=sum();S.ex[S.ex.length-1].p=tot();save()});
+  V.querySelectorAll('.rvw').forEach(card=>mountPads(card,X[+card.dataset.r],true));
+  const upCard=i=>{const card=V.querySelector(`.rvw[data-r="${i}"]`);if(card)card.querySelector('.pts').textContent=`${Math.max(auto[i],SG[i])}/${mx(X[i])} pkt`;document.getElementById('sum').innerHTML=sum();S.ex[S.ex.length-1].p=tot();save()};
+  const one=async i=>{const x=X[i],box=V.querySelector(`.rvw[data-r="${i}"] [data-aig]`);try{const r=await aiGrade(x,A[i]);SG[i]=r.points;recM(x.t,r.points===mx(x));if(box)box.innerHTML=aiHTML(x)}catch(e){if(box){box.innerHTML=aiFail(x,e,0,auto[i]);const rb=box.querySelector('[data-retry]');if(rb)rb.onclick=ev=>{ev.stopPropagation();box.innerHTML=aiWait;dn--;one(i)}}}dn++;upCard(i)};
+  {let k=0;const w=async()=>{while(k<Q.length)await one(Q[k++])};w();w();w()}V.querySelectorAll('.rvw').forEach(card=>card.onclick=e=>{const i=+card.dataset.r,l=sgPick(card,X[i],e);if(l==null)return;SG[i]=l;card.querySelector('.pts').textContent=`${Math.max(auto[i],SG[i])}/${mx(X[i])} pkt`;document.getElementById('sum').innerHTML=sum();S.ex[S.ex.length-1].p=tot();save()});
   scrollTo(0,0)}
  show()}
 
